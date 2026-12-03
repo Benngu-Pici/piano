@@ -137,6 +137,12 @@ describe('content', () => {
       'E♭ – đảo 1',
     );
     expect(t('{a} {b}', { a: 1 })).toBe('1 {b}');
+    // Chữ thật dạng `{title: …}` / `{…}` không bị t() coi là placeholder.
+    expect(t(strings.songs.missingTitle, { title: 'X' })).toBe(strings.songs.missingTitle);
+    expect(t(strings.songs.reasonBadDirective, { text: '{foo}' })).toBe(
+      'lệnh {…} không hợp lệ "{foo}"',
+    );
+    expect(t(strings.shortcuts.keys.digitsN, { n: 4 })).toBe('1–4');
   });
 
   it('schemas reject malformed seeds', () => {
