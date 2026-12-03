@@ -89,6 +89,9 @@ export function HomePage() {
           <Link className="py-2 text-primary-text underline" to="/melody">
             {strings.melody.title}
           </Link>
+          <Link className="py-2 text-primary-text underline" to="/lessons">
+            Giáo trình piano
+          </Link>
           <Link className="py-2 text-primary-text underline" to="/checkpoint">
             {strings.checkpoint.title}
           </Link>

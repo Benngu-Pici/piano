@@ -41,6 +41,7 @@ interface NavItemConfig {
 const ACTIVE_NAV_ITEMS: readonly NavItemConfig[] = [
   { to: '/', label: strings.nav.home, icon: (s) => <HomeIcon size={s} />, end: true, mobile: true },
   { to: '/today', label: strings.today.title, icon: (s) => <BookOpenIcon size={s} /> },
+  { to: '/lessons', label: 'Giáo trình piano', icon: (s) => <BookOpenIcon size={s} /> },
   { to: '/drill', label: strings.nav.drill, icon: (s) => <PianoKeysIcon size={s} />, mobile: true },
   { to: '/ear', label: strings.nav.ear, icon: (s) => <EarIcon size={s} />, mobile: true },
   { to: '/quiz', label: strings.nav.quiz, icon: (s) => <LayersIcon size={s} />, mobile: true },

@@ -38,7 +38,10 @@ export function practiceDay(date = toDateKey(Date.now())) {
 }
 
 export function practiceHref(block: PracticeBlock, week: number, mode: PlanMode, index: number) {
-  const route = PRACTICE_ROUTES[block.activity];
+  const route =
+    block.activity === 'free' && block.note?.startsWith('Khởi động:')
+      ? '/lessons'
+      : PRACTICE_ROUTES[block.activity];
   if (!route) return null;
   const params = new URLSearchParams({ week: String(week), plan: mode, block: String(index) });
   return `${route}?${params}`;

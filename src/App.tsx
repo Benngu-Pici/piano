@@ -38,6 +38,9 @@ const SongProtocolPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
+const LessonBookPage = lazy(() =>
+  import('@/pages/LessonBookPage').then((m) => ({ default: m.LessonBookPage })),
+);
 
 function PracticeReturn() {
   const { search, pathname } = useLocation();
@@ -103,6 +106,7 @@ export function App() {
             <Route path="/checkpoint" element={<CheckpointPage />} />
             <Route path="/protocol" element={<SongProtocolPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/lessons" element={<LessonBookPage />} />
             <Route path="/songs" element={<SongsPage />} />
             <Route path="/songs/:id" element={<SongViewPage />} />
             <Route path="/device" element={<DeviceCheckPage />} />

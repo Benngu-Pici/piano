@@ -1,0 +1,29 @@
+@media print {
+  body:has(.lesson-print) {
+    background: white;
+    color: black;
+  }
+
+  body:has(.lesson-print) #root :is(nav, div:has(> aside), header.sticky, a[href='#main-content']) {
+    display: none;
+  }
+
+  body:has(.lesson-print) main {
+    padding: 0;
+  }
+
+  body:has(.lesson-print) main > div > a {
+    display: none;
+  }
+
+  .lesson-print,
+  .lesson-print div {
+    background: white;
+    color: black;
+    box-shadow: none;
+  }
+
+  .lesson-print p {
+    color: black;
+  }
+}

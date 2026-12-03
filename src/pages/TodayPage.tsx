@@ -153,6 +153,12 @@ function DailyPlan({ date }: { date: string }) {
         </p>
         <h1 className="font-display text-heading font-bold">{copy.title}</h1>
         <p className="text-fg-muted">{week.title}</p>
+        <Link
+          className="inline-block py-2 text-primary-text underline"
+          to={`/lessons?week=${week.index}`}
+        >
+          Giáo trình tuần này và bản nhạc hai tay
+        </Link>
       </header>
       <div className="grid gap-3 sm:grid-cols-2">
         <Card>

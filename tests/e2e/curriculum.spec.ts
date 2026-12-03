@@ -1,6 +1,25 @@
 /// <reference lib="dom" />
 import { expect, test } from '@playwright/test';
 
+test('opens the weekly sheet music and plays a slow single-hand example on mobile', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/today');
+  await page.getByRole('link', { name: 'Giáo trình tuần này và bản nhạc hai tay' }).click();
+  await expect(page.getByRole('heading', { name: 'Giáo trình piano', exact: true })).toBeVisible();
+  await page.getByLabel('Chọn bài trong sách').selectOption('lantern');
+  await expect(page.getByRole('img', { name: 'Bản nhạc hai tay, ô 7 đến 8' })).toBeVisible();
+  await page.getByLabel('Nghe mẫu').selectOption('left');
+  await page.getByRole('button', { name: 'Tập chậm' }).click();
+  await page.getByRole('button', { name: 'Phát bản mẫu' }).click();
+  await expect(page.getByRole('button', { name: 'Dừng phát' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Dừng phát' }).click();
+  await expect(page.getByRole('button', { name: 'In bài / lưu PDF' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
 test('mobile daily plan opens the assigned exercise and preserves its place', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/today');
