@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { strings } from '@/content';
+import { strings, t } from '@/content';
+import { db } from '@/db/db';
 import { disableKeyboardFallback, enableKeyboardFallback } from '@/io';
 import { useSettings } from '@/store/settings';
 import { AppShell } from './AppShell';
@@ -10,6 +11,8 @@ import { DeviceCheckPage } from './DeviceCheckPage';
 import { EarDegreePage } from './EarDegreePage';
 import { HomePage } from './HomePage';
 import { ProgressionQuizPage } from './ProgressionQuizPage';
+import { SongsPage } from './SongsPage';
+import { SongViewPage } from './SongViewPage';
 
 vi.mock('@/io/audio', () => {
   const done = Promise.resolve();
@@ -54,7 +57,13 @@ describe('AppShell', () => {
 
     expect(screen.getByText(strings.nav.skipToContent).getAttribute('href')).toBe('#main-content');
     expect(screen.getAllByText(strings.nav.drill).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(strings.nav.quiz)).not.toBeNull();
+    // Đố vòng + Kho bài đã mở: là link ở cả sidebar lẫn bottom nav mobile
+    const quizLinks = screen.getAllByRole('link', { name: strings.nav.quiz });
+    expect(quizLinks.length).toBe(2);
+    expect(quizLinks.every((l) => l.getAttribute('href') === '/quiz')).toBe(true);
+    expect(screen.getAllByRole('link', { name: strings.nav.songs }).length).toBe(2);
+    // Mục chưa làm vẫn là "Sắp có"
+    expect(screen.getAllByText(strings.nav.comingSoon).length).toBe(3);
 
     const collapseBtn = screen.getByRole('button', { name: strings.nav.collapse });
     fireEvent.click(collapseBtn);
@@ -263,5 +272,162 @@ describe('ProgressionQuizPage', () => {
 
     fireEvent.keyDown(window, { code: 'Escape' });
     expect(screen.getByRole('group', { name: strings.quiz.keysPool })).not.toBeNull();
+  });
+});
+
+describe('SongsPage', () => {
+  beforeEach(async () => {
+    await Promise.all(db.tables.map((table) => table.clear()));
+  });
+
+  const renderSongs = () =>
+    render(
+      <MemoryRouter initialEntries={['/songs']} future={ROUTER_FUTURE}>
+        <SongsPage />
+      </MemoryRouter>,
+    );
+
+  it('lists samples as links, shows empty state, adds with live validation, then deletes with confirm', async () => {
+    const { container } = renderSongs();
+    expect(container.querySelector('main')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: strings.songs.title })).not.toBeNull();
+
+    await waitFor(() => expect(screen.getAllByTestId('song-card')).toHaveLength(3));
+    expect(screen.getByText(strings.songs.sampleNotice)).not.toBeNull();
+    expect(screen.getByText(strings.songs.empty)).not.toBeNull();
+    const sampleLink = screen.getByRole('link', {
+      name: `${strings.songs.openSong}: Chiều phố nhỏ (lời mẫu)`,
+    });
+    expect(sampleLink.getAttribute('href')).toBe('/songs/mau-chieu-pho-nho');
+
+    const addButtons = screen.getAllByRole('button', { name: strings.songs.addSong });
+    const firstAdd = addButtons[0];
+    if (!firstAdd) throw new Error('no add button');
+    fireEvent.click(firstAdd);
+
+    const dialog = screen.getByRole('dialog', { name: strings.songs.addSong });
+    const textarea = within(dialog).getByLabelText(strings.songs.chordproLabel);
+    fireEvent.change(textarea, {
+      target: { value: '{title: Bài riêng}\n{key: G}\n[G]Một [Hx]hai' },
+    });
+    expect(screen.getByTestId('song-editor-errors').textContent).toMatch(/dòng 3/);
+    const save = within(dialog).getByRole('button', { name: strings.common.save });
+    expect(save).toHaveProperty('disabled', true);
+
+    fireEvent.change(textarea, {
+      target: { value: '{title: Bài riêng}\n{key: G}\n[G]Một [Em]hai [C]ba [D]bốn' },
+    });
+    expect(screen.queryByTestId('song-editor-errors')).toBeNull();
+    expect(screen.getByTestId('song-editor-key').textContent).toBe(
+      t(strings.songs.detectedKey, { key: 'G' }),
+    );
+    fireEvent.click(save);
+
+    await waitFor(() => expect(screen.getAllByTestId('song-card')).toHaveLength(4));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(strings.songs.empty)).toBeNull();
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'bai rieng' } });
+    expect(screen.getAllByTestId('song-card')).toHaveLength(1);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'khong co bai nay' } });
+    expect(screen.queryAllByTestId('song-card')).toHaveLength(0);
+    expect(
+      screen.getByText(t(strings.songs.noResults, { query: 'khong co bai nay' })),
+    ).not.toBeNull();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
+
+    fireEvent.click(screen.getByRole('button', { name: `${strings.common.delete}: Bài riêng` }));
+    const confirm = screen.getByRole('dialog', { name: strings.songs.deleteSong });
+    expect(confirm.textContent).toMatch(/Bài riêng/);
+    fireEvent.click(within(confirm).getByRole('button', { name: strings.common.delete }));
+    await waitFor(() => expect(screen.getAllByTestId('song-card')).toHaveLength(3));
+    expect(await db.songs.count()).toBe(0);
+  });
+});
+
+describe('SongViewPage', () => {
+  beforeEach(async () => {
+    await Promise.all(db.tables.map((table) => table.clear()));
+  });
+
+  const renderView = (id: string) =>
+    render(
+      <MemoryRouter initialEntries={[`/songs/${id}`]} future={ROUTER_FUTURE}>
+        <Routes>
+          <Route path="/songs/:id" element={<SongViewPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+  it('transposes with buttons and +/- keys (also from toolbar buttons), toggles degree with D, sets font scale and your key', async () => {
+    const { container } = renderView('mau-chieu-pho-nho');
+    expect(container.querySelector('main')).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByTestId('song-current-key').textContent).toBe(
+        t(strings.songs.currentKey, { key: 'C' }),
+      ),
+    );
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Chiều phố nhỏ (lời mẫu)' }),
+    ).not.toBeNull();
+    expect(container.querySelector('[data-component="chordpro-view"]')).not.toBeNull();
+
+    const up = screen.getByRole('button', { name: strings.songs.transposeUpLabel });
+    fireEvent.click(up);
+    expect(screen.getByTestId('song-current-key').textContent).toMatch(/D♭$/);
+    // Focus đang ở nút trong thanh công cụ: + vẫn dời tone
+    fireEvent.keyDown(up, { key: '+', code: 'Equal' });
+    expect(screen.getByTestId('song-current-key').textContent).toMatch(/D$/);
+    expect(screen.getByTestId('song-offset').textContent).toBe('+2');
+    // Ô chọn tone: phím tắt bị bỏ qua
+    fireEvent.keyDown(screen.getByTestId('song-key-select'), { key: '-', code: 'Minus' });
+    expect(screen.getByTestId('song-current-key').textContent).toMatch(/D$/);
+    fireEvent.keyDown(window, { key: '-', code: 'Minus' });
+    expect(screen.getByTestId('song-current-key').textContent).toMatch(/D♭$/);
+
+    fireEvent.change(screen.getByTestId('song-key-select'), { target: { value: '0' } });
+    expect(screen.getByTestId('song-current-key').textContent).toMatch(/C$/);
+    expect(screen.queryByTestId('song-offset')).toBeNull();
+
+    // D: tên ↔ bậc
+    const degreeBtn = screen.getByRole('button', { name: strings.songs.labelModeDegree });
+    expect(degreeBtn.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.keyDown(window, { key: 'd', code: 'KeyD' });
+    expect(degreeBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      container.querySelector('[data-component="chordpro-view"]')?.getAttribute('data-mode'),
+    ).toBe('degree');
+    expect(screen.getByTestId('song-degrees').textContent).not.toBe('');
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: `${strings.songs.fontScale} ${t(strings.common.percent, { n: 150 })}`,
+      }),
+    );
+    expect(
+      container.querySelector('[data-component="chordpro-view"]')?.getAttribute('data-font-scale'),
+    ).toBe('1.5');
+
+    fireEvent.click(up);
+    fireEvent.click(up);
+    fireEvent.click(screen.getByRole('button', { name: /^Lưu tone D cho/ }));
+    expect(screen.getByTestId('song-your-key').textContent).toMatch(/D$/);
+    fireEvent.click(screen.getByRole('button', { name: strings.songs.resetKey }));
+    expect(
+      screen.getByRole('button', { name: `${strings.songs.applyYourKey} (D)` }),
+    ).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: strings.songs.clearYourKey }));
+    expect(screen.queryByRole('button', { name: strings.songs.clearYourKey })).toBeNull();
+  });
+
+  it('shows not-found state with a link back to the library', async () => {
+    renderView('khong-co-bai');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { level: 1, name: strings.songs.notFound }),
+      ).not.toBeNull(),
+    );
+    const backLinks = screen.getAllByRole('link', { name: strings.nav.songs });
+    expect(backLinks.every((l) => l.getAttribute('href') === '/songs')).toBe(true);
   });
 });

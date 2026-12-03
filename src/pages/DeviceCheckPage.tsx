@@ -124,7 +124,9 @@ const DeviceLiveKeyboard = memo(function DeviceLiveKeyboard({
       if (!prev) return { low: min, high: max };
       const nextLow = Math.min(prev.low, min);
       const nextHigh = Math.max(prev.high, max);
-      return nextLow === prev.low && nextHigh === prev.high ? prev : { low: nextLow, high: nextHigh };
+      return nextLow === prev.low && nextHigh === prev.high
+        ? prev
+        : { low: nextLow, high: nextHigh };
     });
   }, [midi.heldNotes]);
 
@@ -275,11 +277,7 @@ const DeviceLiveKeyboard = memo(function DeviceLiveKeyboard({
               : t(C.milliseconds, { n: midi.lastLatencyMs.toFixed(1) })
           }
           tone={
-            midi.lastLatencyMs === null
-              ? 'neutral'
-              : midi.lastLatencyMs <= 20
-                ? 'correct'
-                : 'hint'
+            midi.lastLatencyMs === null ? 'neutral' : midi.lastLatencyMs <= 20 ? 'correct' : 'hint'
           }
           hint={t(D.latencyAvg, { ms: avgLatency === null ? EMPTY : avgLatency.toFixed(1) })}
           icon={<TimerIcon size={17} />}
@@ -414,7 +412,11 @@ export function DeviceCheckPage() {
 
       {/* Thông báo lỗi MIDI nếu có */}
       {midi.status === 'unsupported' && (
-        <Toast variant="wrong" title={D.statusUnsupported} description={strings.errors.midiUnsupported} />
+        <Toast
+          variant="wrong"
+          title={D.statusUnsupported}
+          description={strings.errors.midiUnsupported}
+        />
       )}
       {midi.status === 'denied' && (
         <Toast
@@ -513,9 +515,7 @@ export function DeviceCheckPage() {
               variant="secondary"
               size="sm"
               leftIcon={<PlayIcon size={15} />}
-              onClick={() =>
-                void audio.ensureAudio().then(() => audio.playChord([48, 60, 64, 67]))
-              }
+              onClick={() => void audio.ensureAudio().then(() => audio.playChord([48, 60, 64, 67]))}
             >
               {D.testChord}
             </Button>
@@ -641,7 +641,10 @@ export function DeviceCheckPage() {
         <ul className="grid grid-cols-1 gap-2 text-ui-sm text-fg-muted sm:grid-cols-2">
           {D.tips.map((tip) => (
             <li key={tip} className="flex items-start gap-2">
-              <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+              <span
+                aria-hidden="true"
+                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+              />
               <span>{tip}</span>
             </li>
           ))}

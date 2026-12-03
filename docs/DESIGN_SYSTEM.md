@@ -106,7 +106,7 @@ Tất cả token được định nghĩa qua CSS custom properties (chuyển đ�
 
 | Token | Giá trị | Mục đích |
 |---|---|---|
-| `--font-display` | `'Plus Jakarta Sans', 'Segoe UI Symbol', 'Noto Sans Symbols 2', system-ui, sans-serif` | Tên hợp âm, bậc, tiêu đề lớn |
+| `--font-display` | `'Plus Jakarta Sans', system-ui, 'Segoe UI', Roboto, 'Segoe UI Symbol', 'Noto Sans Symbols 2', sans-serif` (font hệ thống có dấu tiếng Việt đứng trước font ký hiệu — tránh vỡ dấu khi chưa tải được Google Fonts; `♭ ♯` vẫn rơi về font ký hiệu theo từng ký tự) | Tên hợp âm, bậc, tiêu đề lớn |
 | `--font-sans` | `'Be Vietnam Pro', system-ui, 'Segoe UI', sans-serif` | Toàn bộ chữ UI tiếng Việt |
 | `--font-mono` | `'JetBrains Mono', ui-monospace, SFMono-Regular, monospace` | Phím tắt, BPM, ms, ký hiệu MIDI |
 | `--text-display` | `clamp(4.5rem, 8vw, 7.5rem)` (`72px` mobile → `120px` desktop, `≥ 96px` từ `1024px`) | `<ChordDisplay>` tên hợp âm/bậc |

@@ -52,7 +52,7 @@ Trạng thái: todo · in-progress · review · done · blocked
 | T-013 | parseChordPro (dòng → đoạn hợp âm + lời, directive, lỗi theo dòng), voicing vòng hòa âm | music-engine | T-011 | done | | |
 | T-070 | F3 useProgressionQuiz + contract + raw (chọn đáp án / đàn lại) | feature-dev | T-012, T-022 | done | | |
 | T-071 | F4 useSongs/useSongView + contract + raw (CRUD Dexie, +1/−1, tone của bạn, hiện bậc) | feature-dev | T-013 | done | | |
-| T-072 | Route /quiz, /songs, /songs/:id | claude | T-070, T-071 | todo | | |
-| T-033 | ChordProView (xong, thu hồi JOB-004) + trang Đố vòng + Kho bài | ui-designer | T-070, T-071 | in-progress | JOB-004 | |
+| T-072 | Route /quiz, /songs, /songs/:id | claude | T-070, T-071 | done | | |
+| T-033 | ChordProView (xong, thu hồi JOB-004) + trang Đố vòng + Kho bài | ui-designer | T-070, T-071 | done | JOB-004 | |
 | T-093 | QA S4 | qa-reviewer | T-072 | todo | | |
 | T-061 | Test tay với MIDI thật (S3) | người dùng | – | todo | | hoãn: chưa cắm đàn |

@@ -71,7 +71,9 @@
   border: 2px solid var(--pe-surface);
   box-shadow: var(--pe-shadow-sm);
   margin-top: -0.4375rem;
-  transition: transform 100ms ease, background-color 100ms ease;
+  transition:
+    transform 100ms ease,
+    background-color 100ms ease;
 }
 
 .pe-slider::-webkit-slider-thumb:hover {
@@ -84,7 +86,9 @@
 }
 
 .pe-slider:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px var(--pe-bg), 0 0 0 5px var(--pe-ring);
+  box-shadow:
+    0 0 0 3px var(--pe-bg),
+    0 0 0 5px var(--pe-ring);
 }
 
 .pe-slider::-moz-range-track {

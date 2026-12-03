@@ -325,10 +325,7 @@ export function PianoKeyboard({
   ariaLabel = strings.piano.ariaLabel,
   className,
 }: PianoKeyboardProps) {
-  const layout = useMemo(
-    () => buildPianoLayout(range.low, range.high),
-    [range.low, range.high],
-  );
+  const layout = useMemo(() => buildPianoLayout(range.low, range.high), [range.low, range.high]);
 
   const activeSet = useMemo(() => toLookupSet(activeNotes), [activeNotes]);
   const correctSet = useMemo(() => toLookupSet(correctNotes), [correctNotes]);

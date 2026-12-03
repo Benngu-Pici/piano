@@ -140,7 +140,9 @@
 
 @theme inline {
   /* Fonts */
-  --font-display: 'Plus Jakarta Sans', 'Segoe UI Symbol', 'Noto Sans Symbols 2', system-ui, sans-serif;
+  --font-display:
+    'Plus Jakarta Sans', system-ui, 'Segoe UI', Roboto, 'Segoe UI Symbol', 'Noto Sans Symbols 2',
+    sans-serif;
   --font-sans: 'Be Vietnam Pro', system-ui, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 

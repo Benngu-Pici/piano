@@ -348,8 +348,7 @@ export function EarDegreePage() {
           >
             {ALL_DEGREES.map((degree: DegreeNumber) => {
               const inPool = activeDegrees.includes(degree);
-              const isCorrectReveal =
-                ear.phase === 'answered' && feedback.correctDegree === degree;
+              const isCorrectReveal = ear.phase === 'answered' && feedback.correctDegree === degree;
               const isWrongChosen =
                 ear.phase === 'answered' &&
                 feedback.status === 'wrong' &&

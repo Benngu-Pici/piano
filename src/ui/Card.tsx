@@ -34,7 +34,12 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={cn('rounded-lg text-fg', VARIANT_CLASSES[variant], PADDING_CLASSES[padding], className)}
+      className={cn(
+        'rounded-lg text-fg',
+        VARIANT_CLASSES[variant],
+        PADDING_CLASSES[padding],
+        className,
+      )}
       {...rest}
     >
       {children}

@@ -37,12 +37,7 @@ import {
   type ChordDisplayStatus,
 } from '@/ui';
 import { cn } from '@/ui/cn';
-import {
-  formatMusicalKey,
-  hasModifierKey,
-  isInteractiveTarget,
-  toggleInList,
-} from './pageUtils';
+import { formatMusicalKey, hasModifierKey, isInteractiveTarget, toggleInList } from './pageUtils';
 
 const INVERSIONS: readonly DrillInversion[] = [0, 1, 2, 3];
 const COUNTS: readonly (number | undefined)[] = [10, 20, 50, undefined];

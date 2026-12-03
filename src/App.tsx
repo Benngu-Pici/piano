@@ -17,6 +17,10 @@ const DeviceCheckPage = lazy(() =>
 const ProgressionQuizPage = lazy(() =>
   import('@/pages/ProgressionQuizPage').then((m) => ({ default: m.ProgressionQuizPage })),
 );
+const SongsPage = lazy(() => import('@/pages/SongsPage').then((m) => ({ default: m.SongsPage })));
+const SongViewPage = lazy(() =>
+  import('@/pages/SongViewPage').then((m) => ({ default: m.SongViewPage })),
+);
 const UiGalleryPage = lazy(() =>
   import('@/pages/UiGalleryPage').then((m) => ({ default: m.UiGalleryPage })),
 );
@@ -43,6 +47,8 @@ export function App() {
             <Route path="/drill" element={<ChordDrillPage />} />
             <Route path="/ear" element={<EarDegreePage />} />
             <Route path="/quiz" element={<ProgressionQuizPage />} />
+            <Route path="/songs" element={<SongsPage />} />
+            <Route path="/songs/:id" element={<SongViewPage />} />
             <Route path="/device" element={<DeviceCheckPage />} />
           </Route>
         </Routes>

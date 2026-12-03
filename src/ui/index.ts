@@ -12,11 +12,7 @@ export {
   type CardTitleProps,
   type CardVariant,
 } from './Card';
-export {
-  ChordDisplay,
-  type ChordDisplayProps,
-  type ChordDisplayStatus,
-} from './ChordDisplay';
+export { ChordDisplay, type ChordDisplayProps, type ChordDisplayStatus } from './ChordDisplay';
 export {
   ChordProView,
   type ChordProFontScale,
@@ -44,11 +40,7 @@ export {
   formatScaleDegree,
   type PianoRange,
 } from './pianoUtils';
-export {
-  ProgressRing,
-  type ProgressRingProps,
-  type ProgressRingTone,
-} from './ProgressRing';
+export { ProgressRing, type ProgressRingProps, type ProgressRingTone } from './ProgressRing';
 export { Select, type SelectOption, type SelectProps } from './Select';
 export { Slider, type SliderProps } from './Slider';
 export { StatTile, type StatTileProps, type StatTileTone } from './StatTile';
@@ -76,6 +68,13 @@ export {
   PanelLeftOpenIcon,
   PianoKeysIcon,
   PlayIcon,
+  PlusIcon,
+  MinusIcon,
+  ArrowLeftIcon,
+  SearchIcon,
+  PencilIcon,
+  TrashIcon,
+  StarIcon,
   PlugIcon,
   RefreshIcon,
   SettingsIcon,

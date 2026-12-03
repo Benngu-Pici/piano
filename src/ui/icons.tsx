@@ -1,4 +1,4 @@
-import type { SVGProps } from 'react';
+import type { ReactNode, SVGProps } from 'react';
 
 export interface IconProps extends SVGProps<SVGSVGElement> {
   size?: number;
@@ -564,4 +564,71 @@ export function TimerIcon({ size = 18, ...props }: IconProps) {
       <circle cx="12" cy="14" r="8" />
     </svg>
   );
+}
+
+function strokeIcon(size: number, props: SVGProps<SVGSVGElement>, children: ReactNode) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function PlusIcon({ size = 18, ...props }: IconProps) {
+  return strokeIcon(size, props, [<path key="v" d="M12 5v14" />, <path key="h" d="M5 12h14" />]);
+}
+
+export function MinusIcon({ size = 18, ...props }: IconProps) {
+  return strokeIcon(size, props, [<path key="h" d="M5 12h14" />]);
+}
+
+export function ArrowLeftIcon({ size = 18, ...props }: IconProps) {
+  return strokeIcon(size, props, [
+    <path key="l" d="M19 12H5" />,
+    <path key="h" d="M11 6l-6 6 6 6" />,
+  ]);
+}
+
+export function SearchIcon({ size = 18, ...props }: IconProps) {
+  return strokeIcon(size, props, [
+    <circle key="c" cx="11" cy="11" r="7" />,
+    <path key="l" d="M20 20l-3.5-3.5" />,
+  ]);
+}
+
+export function PencilIcon({ size = 18, ...props }: IconProps) {
+  return strokeIcon(size, props, [
+    <path key="p" d="M16.5 3.5a2.1 2.1 0 013 3L8 18l-4 1 1-4 11.5-11.5z" />,
+    <path key="t" d="M14.5 5.5l3 3" />,
+  ]);
+}
+
+export function TrashIcon({ size = 18, ...props }: IconProps) {
+  return strokeIcon(size, props, [
+    <path key="lid" d="M4 7h16" />,
+    <path key="h" d="M9 7V4.5h6V7" />,
+    <path key="b" d="M6 7l1 13h10l1-13" />,
+    <path key="l1" d="M10 11v5" />,
+    <path key="l2" d="M14 11v5" />,
+  ]);
+}
+
+export function StarIcon({ size = 18, ...props }: IconProps) {
+  return strokeIcon(size, props, [
+    <path
+      key="s"
+      d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5z"
+    />,
+  ]);
 }

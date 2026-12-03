@@ -53,10 +53,7 @@ function ChordProViewInner({
       data-font-scale={String(fontScale)}
       data-show-chords={showChords ? 'true' : 'false'}
       style={{ fontSize: `${fontSizeRem}rem` }}
-      className={cn(
-        'flex w-full flex-col gap-[0.35em] font-sans text-fg antialiased',
-        className,
-      )}
+      className={cn('flex w-full flex-col gap-[0.35em] font-sans text-fg antialiased', className)}
     >
       {lines.map((line, lineIndex) => {
         if (line.kind === 'directive') {
@@ -129,10 +126,8 @@ function ChordProViewInner({
             )}
           >
             {line.segments.map((seg, segIndex) => {
-              const hasChord =
-                showChords && seg.chord !== null && seg.chord.trim().length > 0;
-              const chordLabel =
-                hasChord && seg.chord !== null ? renderChord(seg.chord) : null;
+              const hasChord = showChords && seg.chord !== null && seg.chord.trim().length > 0;
+              const chordLabel = hasChord && seg.chord !== null ? renderChord(seg.chord) : null;
               const showChordLabel = Boolean(chordLabel && chordLabel.length > 0);
               const isEmptyText = seg.text.length === 0;
 

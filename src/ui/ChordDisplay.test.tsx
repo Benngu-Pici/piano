@@ -9,12 +9,7 @@ afterEach(() => {
 describe('ChordDisplay', () => {
   it('renders formatted chord symbol, inversion label, and degree label', () => {
     render(
-      <ChordDisplay
-        symbol="E♭"
-        inversionLabel="đảo 1"
-        degreeLabel="bậc 4 của B♭"
-        status="idle"
-      />,
+      <ChordDisplay symbol="E♭" inversionLabel="đảo 1" degreeLabel="bậc 4 của B♭" status="idle" />,
     );
 
     expect(screen.getByText('E♭')).not.toBeNull();

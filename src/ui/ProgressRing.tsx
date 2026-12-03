@@ -74,9 +74,7 @@ export function ProgressRing({
         <span className="font-mono text-lg font-bold text-fg leading-none tabular-nums">
           {label ?? defaultPercentLabel}
         </span>
-        {sublabel && (
-          <span className="mt-1 text-ui-xs text-fg-muted leading-none">{sublabel}</span>
-        )}
+        {sublabel && <span className="mt-1 text-ui-xs text-fg-muted leading-none">{sublabel}</span>}
       </div>
     </div>
   );

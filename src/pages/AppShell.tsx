@@ -33,21 +33,37 @@ interface NavItemConfig {
   icon: (size: number) => ReactNode;
   end?: boolean;
   disabled?: boolean;
+  /** Có trong bottom nav mobile. */
+  mobile?: boolean;
 }
 
 const ACTIVE_NAV_ITEMS: readonly NavItemConfig[] = [
-  { to: '/', label: strings.nav.home, icon: (s) => <HomeIcon size={s} />, end: true },
-  { to: '/drill', label: strings.nav.drill, icon: (s) => <PianoKeysIcon size={s} /> },
-  { to: '/ear', label: strings.nav.ear, icon: (s) => <EarIcon size={s} /> },
+  { to: '/', label: strings.nav.home, icon: (s) => <HomeIcon size={s} />, end: true, mobile: true },
+  { to: '/drill', label: strings.nav.drill, icon: (s) => <PianoKeysIcon size={s} />, mobile: true },
+  { to: '/ear', label: strings.nav.ear, icon: (s) => <EarIcon size={s} />, mobile: true },
+  { to: '/quiz', label: strings.nav.quiz, icon: (s) => <LayersIcon size={s} />, mobile: true },
+  { to: '/songs', label: strings.nav.songs, icon: (s) => <MusicNoteIcon size={s} />, mobile: true },
+  // Mobile: "Thiết bị" mở qua chỉ báo MIDI trên thanh trên (đã là link tới /device).
   { to: '/device', label: strings.nav.device, icon: (s) => <PlugIcon size={s} /> },
 ];
 
+/** 5 mục cho bottom nav mobile (tập hằng ngày); Thiết bị vào từ chỉ báo MIDI. */
+const MOBILE_NAV_ITEMS: readonly NavItemConfig[] = ACTIVE_NAV_ITEMS.filter((i) => i.mobile);
+
 const UPCOMING_NAV_ITEMS: readonly NavItemConfig[] = [
-  { to: '/quiz', label: strings.nav.quiz, icon: (s) => <LayersIcon size={s} />, disabled: true },
-  { to: '/songs', label: strings.nav.songs, icon: (s) => <MusicNoteIcon size={s} />, disabled: true },
-  { to: '/rhythm', label: strings.nav.rhythm, icon: (s) => <MetronomeIcon size={s} />, disabled: true },
+  {
+    to: '/rhythm',
+    label: strings.nav.rhythm,
+    icon: (s) => <MetronomeIcon size={s} />,
+    disabled: true,
+  },
   { to: '/log', label: strings.nav.log, icon: (s) => <BookOpenIcon size={s} />, disabled: true },
-  { to: '/settings', label: strings.nav.settings, icon: (s) => <SettingsIcon size={s} />, disabled: true },
+  {
+    to: '/settings',
+    label: strings.nav.settings,
+    icon: (s) => <SettingsIcon size={s} />,
+    disabled: true,
+  },
 ];
 
 /**
@@ -100,11 +116,7 @@ const MidiStatusIndicator = memo(function MidiStatusIndicator({
       />
       {!collapsed && (
         <span className="truncate">
-          {compact
-            ? shortText
-            : connected
-              ? midi.inputs[0]?.name ?? shortText
-              : shortText}
+          {compact ? shortText : connected ? (midi.inputs[0]?.name ?? shortText) : shortText}
         </span>
       )}
     </Link>
@@ -336,8 +348,8 @@ export function AppShell({ children, previewPath }: AppShellProps) {
         aria-label={strings.nav.menu}
         className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/96 backdrop-blur-md md:hidden pb-[env(safe-area-inset-bottom)]"
       >
-        <ul className="grid grid-cols-4">
-          {ACTIVE_NAV_ITEMS.map((item) => (
+        <ul className="grid grid-cols-5">
+          {MOBILE_NAV_ITEMS.map((item) => (
             <li key={item.to}>
               <NavLink
                 to={item.to}

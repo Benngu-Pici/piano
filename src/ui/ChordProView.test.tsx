@@ -42,9 +42,7 @@ const SAMPLE_LINES: SongLine[] = [
 describe('ChordProView', () => {
   it('renders each chord and its lyric text inside the same segment', () => {
     const renderChord = vi.fn((symbol: string) => symbol.replace(/b/g, '♭').replace(/#/g, '♯'));
-    const { container } = render(
-      <ChordProView lines={SAMPLE_LINES} renderChord={renderChord} />,
-    );
+    const { container } = render(<ChordProView lines={SAMPLE_LINES} renderChord={renderChord} />);
 
     const lyricLines = container.querySelectorAll('[data-line-kind="lyric"]');
     expect(lyricLines).toHaveLength(3);
@@ -52,7 +50,7 @@ describe('ChordProView', () => {
     const firstLineSegments = lyricLines[0]!.querySelectorAll('[data-segment]');
     expect(firstLineSegments).toHaveLength(2);
 
-    // Segment 0: [C]Chiều nay phố nhỏ 
+    // Segment 0: [C]Chiều nay phố nhỏ
     expect(firstLineSegments[0]!.querySelector('[data-chord]')?.textContent).toBe('C');
     expect(firstLineSegments[0]!.querySelector('[data-lyric]')?.textContent).toBe(
       'Chiều nay phố nhỏ ',

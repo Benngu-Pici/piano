@@ -454,7 +454,10 @@ export function ProgressionQuizPage() {
       { keys: strings.shortcuts.keys.space, label: strings.shortcuts.replay },
     ];
     if (mode === 'choice') {
-      items.push({ keys: `1–${optionCount}`, label: strings.quiz.answerModes.choice });
+      items.push({
+        keys: t(strings.shortcuts.keys.digitsN, { n: optionCount }),
+        label: strings.shortcuts.chooseOption,
+      });
     }
     items.push(
       { keys: strings.shortcuts.keys.enter, label: strings.shortcuts.next },

@@ -53,12 +53,7 @@ describe('PianoKeyboard', () => {
 
   it('shows note names and scale degrees when enabled with keyTonic', () => {
     const { container } = render(
-      <PianoKeyboard
-        range={{ low: 58, high: 70 }}
-        showNoteNames
-        showDegrees
-        keyTonic="B♭"
-      />,
+      <PianoKeyboard range={{ low: 58, high: 70 }} showNoteNames showDegrees keyTonic="B♭" />,
     );
 
     // B♭3 = MIDI 58 là bậc 1 của tone B♭
@@ -77,11 +72,7 @@ describe('PianoKeyboard', () => {
     const onKeyUp = vi.fn();
 
     const { container } = render(
-      <PianoKeyboard
-        range={PIANO_RANGES[61]}
-        onKeyDown={onKeyDown}
-        onKeyUp={onKeyUp}
-      />,
+      <PianoKeyboard range={PIANO_RANGES[61]} onKeyDown={onKeyDown} onKeyUp={onKeyUp} />,
     );
 
     const key = container.querySelector(`[data-midi="${MIDDLE_C_MIDI}"]`);

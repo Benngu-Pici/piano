@@ -11,50 +11,11 @@ export const PIANO_RANGES = {
 
 export const MIDDLE_C_MIDI = 60;
 
-const NOTE_NAMES_FLAT = [
-  'C',
-  'D♭',
-  'D',
-  'E♭',
-  'E',
-  'F',
-  'G♭',
-  'G',
-  'A♭',
-  'A',
-  'B♭',
-  'B',
-] as const;
+const NOTE_NAMES_FLAT = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'] as const;
 
-const NOTE_NAMES_SHARP = [
-  'C',
-  'C♯',
-  'D',
-  'D♯',
-  'E',
-  'F',
-  'F♯',
-  'G',
-  'G♯',
-  'A',
-  'A♯',
-  'B',
-] as const;
+const NOTE_NAMES_SHARP = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'] as const;
 
-const DEGREE_LABELS = [
-  '1',
-  '♭2',
-  '2',
-  '♭3',
-  '3',
-  '4',
-  '♯4',
-  '5',
-  '♭6',
-  '6',
-  '♭7',
-  '7',
-] as const;
+const DEGREE_LABELS = ['1', '♭2', '2', '♭3', '3', '4', '♯4', '5', '♭6', '6', '♭7', '7'] as const;
 
 const TONIC_TO_PC: Record<string, number> = {
   C: 0,
@@ -131,7 +92,7 @@ export function formatMidiPitchClass(midi: number, tonic?: number | string): str
 
 export function formatScaleDegree(midi: number, tonic?: number | string): string {
   const tonicPc = resolveTonicPitchClass(tonic);
-  const interval = (((midi % 12) - tonicPc) % 12 + 12) % 12;
+  const interval = ((((midi % 12) - tonicPc) % 12) + 12) % 12;
   return DEGREE_LABELS[interval] ?? '1';
 }
 
@@ -156,7 +117,10 @@ const BLACK_KEY_OPTICAL_OFFSET: Record<number, number> = {
   10: 2, // A# / Bb
 };
 
-export function buildPianoLayout(low: number, high: number): {
+export function buildPianoLayout(
+  low: number,
+  high: number,
+): {
   whiteKeys: PianoKeyGeometry[];
   blackKeys: PianoKeyGeometry[];
   totalWidth: number;
