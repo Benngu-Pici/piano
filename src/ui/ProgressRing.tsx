@@ -1,3 +1,4 @@
+import { strings, t } from '@/content';
 import { cn } from './cn';
 
 export type ProgressRingTone = 'primary' | 'correct' | 'wrong' | 'hint' | 'active';
@@ -36,6 +37,7 @@ export function ProgressRing({
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (clamped / 100) * circumference;
+  const defaultPercentLabel = t(strings.common.percent, { n: Math.round(clamped) });
 
   return (
     <div
@@ -43,7 +45,7 @@ export function ProgressRing({
       aria-valuenow={Math.round(clamped)}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-label={ariaLabel ?? label ?? `${Math.round(clamped)}%`}
+      aria-label={ariaLabel ?? label ?? defaultPercentLabel}
       className={cn('relative inline-flex items-center justify-center', className)}
       style={{ width: size, height: size }}
     >
@@ -70,7 +72,7 @@ export function ProgressRing({
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-2">
         <span className="font-mono text-lg font-bold text-fg leading-none tabular-nums">
-          {label ?? `${Math.round(clamped)}%`}
+          {label ?? defaultPercentLabel}
         </span>
         {sublabel && (
           <span className="mt-1 text-ui-xs text-fg-muted leading-none">{sublabel}</span>

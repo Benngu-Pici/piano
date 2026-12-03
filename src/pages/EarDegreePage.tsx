@@ -39,11 +39,10 @@ import {
 } from '@/ui';
 import { cn } from '@/ui/cn';
 import {
-  TODO_PAGE_STRINGS,
   degreeFromKeyCode,
   formatMusicalKey,
   hasModifierKey,
-  isTypingTarget,
+  isInteractiveTarget,
   toggleInList,
 } from './pageUtils';
 
@@ -64,19 +63,19 @@ function useEarShortcuts(api: EarDegreeApi) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || hasModifierKey(e) || isTypingTarget(e.target)) return;
+      if (e.repeat || hasModifierKey(e) || isInteractiveTarget(e.target)) return;
       const a = apiRef.current;
       const degree = degreeFromKeyCode(e.code);
       if (degree !== null && a.status === 'running') {
         e.preventDefault();
         a.answer(degree);
-      } else if (e.code === 'Space') {
+      } else if (e.code === 'Space' && a.status === 'running') {
         e.preventDefault();
         a.replay();
       } else if (e.code === 'Enter' || e.code === 'NumpadEnter') {
         e.preventDefault();
         a.next();
-      } else if (e.code === 'Escape') {
+      } else if (e.code === 'Escape' && a.status === 'running') {
         e.preventDefault();
         a.stop();
       }
@@ -93,7 +92,7 @@ function buildFeedbackSummary(feedback: EarDegreeFeedback, targetLabel: string):
     degree: correct,
     name: `${strings.theory.degreeNames[correct]} · ${targetLabel}`,
   });
-  if (feedback.skipped) return `${TODO_PAGE_STRINGS.skipped} — ${answer}`;
+  if (feedback.skipped) return `${strings.ear.skipped} — ${answer}`;
   if (feedback.status === 'correct') {
     const ms =
       feedback.reactionMs === null
@@ -103,7 +102,7 @@ function buildFeedbackSummary(feedback: EarDegreeFeedback, targetLabel: string):
   }
   const given =
     feedback.answeredLabel !== null && feedback.answeredLabel !== String(feedback.answered)
-      ? t(TODO_PAGE_STRINGS.outOfScale, { label: feedback.answeredLabel })
+      ? t(strings.ear.outOfScale, { label: feedback.answeredLabel })
       : String(feedback.answered ?? '');
   return `${strings.feedback.wrong} — ${t(strings.feedback.youAnswered, { answer: given })} · ${answer}`;
 }
@@ -146,6 +145,16 @@ export function EarDegreePage() {
   const accuracyPct = Math.round(score.accuracy * 100);
   const activeDegrees = config.degrees ?? ALL_DEGREES;
   const currentRange = config.range ?? DEFAULT_EAR_RANGES[config.level];
+  const practiceRegionRef = useRef<HTMLElement | null>(null);
+  const wasStageReadyRef = useRef(false);
+  const stageReady = running && prompt !== null;
+
+  useEffect(() => {
+    if (stageReady && !wasStageReadyRef.current) {
+      practiceRegionRef.current?.focus({ preventScroll: true });
+    }
+    wasStageReadyRef.current = stageReady;
+  }, [stageReady]);
 
   const questionHeading =
     config.level === 'bass'
@@ -228,8 +237,7 @@ export function EarDegreePage() {
       <section aria-label={strings.common.score} className="grid grid-cols-3 gap-3 sm:gap-4">
         <StatTile
           label={strings.common.accuracy}
-          value={score.total > 0 ? accuracyPct : '—'}
-          unit={score.total > 0 ? '%' : undefined}
+          value={score.total > 0 ? t(strings.common.percent, { n: accuracyPct }) : '—'}
           tone={score.total > 0 ? (accuracyPct >= 80 ? 'correct' : 'primary') : 'neutral'}
           delta={
             score.total > 0
@@ -253,8 +261,11 @@ export function EarDegreePage() {
         />
         <StatTile
           label={strings.common.reactionTime}
-          value={score.avgReactionMs !== null ? score.avgReactionMs : '—'}
-          unit={score.avgReactionMs !== null ? 'ms' : undefined}
+          value={
+            score.avgReactionMs !== null
+              ? t(strings.common.milliseconds, { n: score.avgReactionMs })
+              : '—'
+          }
           tone={score.avgReactionMs !== null ? 'primary' : 'neutral'}
           icon={<TimerIcon size={17} />}
           className="p-3.5 sm:p-5"
@@ -263,7 +274,12 @@ export function EarDegreePage() {
 
       {/* Sân khấu nghe bậc khi đang chạy */}
       {running && prompt && (
-        <section aria-label={strings.ear.title} className="flex flex-col gap-5">
+        <section
+          ref={practiceRegionRef}
+          tabIndex={-1}
+          aria-label={strings.ear.title}
+          className="flex flex-col gap-5 focus:outline-none"
+        >
           {/* Tone hiện tại cỡ lớn + trạng thái phát câu kết */}
           <div
             className={cn(
@@ -485,7 +501,7 @@ export function EarDegreePage() {
           {ear.history.length > 0 && (
             <div className="border-t border-border pt-4">
               <h3 className="mb-2.5 text-ui-xs font-mono uppercase tracking-wider text-fg-muted">
-                {TODO_PAGE_STRINGS.recentHistory}
+                {strings.common.recentHistory}
               </h3>
               <ul className="flex flex-wrap gap-2">
                 {ear.history.map((item, idx) => (
@@ -512,14 +528,14 @@ export function EarDegreePage() {
             </div>
           </CardHeader>
 
-          {ear.invalidConfig && <Toast variant="wrong" title={TODO_PAGE_STRINGS.earNoSelection} />}
+          {ear.invalidConfig && <Toast variant="wrong" title={strings.ear.noSelection} />}
 
           {/* Chọn chế độ (note / bass / chord) */}
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-base font-semibold text-fg">{strings.ear.modeLabel}</span>
               <span className="font-mono text-ui-xs text-fg-muted">
-                {t(TODO_PAGE_STRINGS.earRange, {
+                {t(strings.ear.range, {
                   low: midiToLabel(currentRange.low),
                   high: midiToLabel(currentRange.high),
                 })}
@@ -535,64 +551,68 @@ export function EarDegreePage() {
           </div>
 
           {/* Các tone được hỏi */}
-          <fieldset className="flex flex-col gap-3 border-t border-border pt-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <legend className="text-base font-semibold text-fg">
-                {TODO_PAGE_STRINGS.keysPool}
+          <div className="border-t border-border pt-5">
+            <fieldset className="flex flex-col gap-3">
+              <legend className="mb-3 text-base font-semibold text-fg">
+                {strings.ear.keysPool}
               </legend>
-              <Button
-                variant={allKeysSelected ? 'secondary' : 'outline'}
-                size="sm"
-                onClick={() =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    keys: allKeysSelected ? [] : [...KEY_NAMES],
-                  }))
-                }
-              >
-                {strings.drill.allKeys}
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {KEY_NAMES.map((k) => (
-                <SelectChip
-                  key={k}
-                  selected={config.keys.includes(k)}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant={allKeysSelected ? 'secondary' : 'outline'}
+                  size="sm"
                   onClick={() =>
-                    setConfig((prev) => ({ ...prev, keys: toggleInList(prev.keys, k) }))
+                    setConfig((prev) => ({
+                      ...prev,
+                      keys: allKeysSelected ? [] : [...KEY_NAMES],
+                    }))
                   }
                 >
-                  {formatMusicalKey(k)}
-                </SelectChip>
-              ))}
-            </div>
-          </fieldset>
+                  {strings.drill.allKeys}
+                </Button>
+                {KEY_NAMES.map((k) => (
+                  <SelectChip
+                    key={k}
+                    selected={config.keys.includes(k)}
+                    onClick={() =>
+                      setConfig((prev) => ({ ...prev, keys: toggleInList(prev.keys, k) }))
+                    }
+                  >
+                    {formatMusicalKey(k)}
+                  </SelectChip>
+                ))}
+              </div>
+            </fieldset>
+          </div>
 
           {/* Các bậc được hỏi */}
-          <fieldset className="flex flex-col gap-3 border-t border-border pt-5">
-            <legend className="text-base font-semibold text-fg">{strings.ear.degreesLabel}</legend>
-            <div className="flex flex-wrap gap-2">
-              {ALL_DEGREES.map((d) => (
-                <SelectChip
-                  key={d}
-                  selected={activeDegrees.includes(d)}
-                  onClick={() =>
-                    setConfig((prev) => {
-                      const current = prev.degrees ?? ALL_DEGREES;
-                      return { ...prev, degrees: toggleInList(current, d) };
-                    })
-                  }
-                >
-                  {`${d} · ${strings.theory.solfege[d]}`}
-                </SelectChip>
-              ))}
-            </div>
-          </fieldset>
+          <div className="border-t border-border pt-5">
+            <fieldset className="flex flex-col gap-3">
+              <legend className="mb-3 text-base font-semibold text-fg">
+                {strings.ear.degreesLabel}
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {ALL_DEGREES.map((d) => (
+                  <SelectChip
+                    key={d}
+                    selected={activeDegrees.includes(d)}
+                    onClick={() =>
+                      setConfig((prev) => {
+                        const current = prev.degrees ?? ALL_DEGREES;
+                        return { ...prev, degrees: toggleInList(current, d) };
+                      })
+                    }
+                  >
+                    {`${d} · ${strings.theory.solfege[d]}`}
+                  </SelectChip>
+                ))}
+              </div>
+            </fieldset>
+          </div>
 
           {/* Số câu & Tự chuyển câu */}
           <div className="grid grid-cols-1 gap-5 border-t border-border pt-5 sm:grid-cols-2 sm:items-center">
             <fieldset className="flex flex-col gap-2.5">
-              <legend className="text-base font-semibold text-fg">
+              <legend className="mb-2.5 text-base font-semibold text-fg">
                 {strings.drill.questionCount}
               </legend>
               <div className="flex flex-wrap gap-2">
@@ -602,7 +622,7 @@ export function EarDegreePage() {
                     selected={config.count === n}
                     onClick={() => setConfig((prev) => ({ ...prev, count: n }))}
                   >
-                    {n === undefined ? TODO_PAGE_STRINGS.unlimited : String(n)}
+                    {n === undefined ? strings.ear.endless : String(n)}
                   </SelectChip>
                 ))}
               </div>
@@ -611,7 +631,7 @@ export function EarDegreePage() {
             <Toggle
               checked={config.autoNext}
               onChange={(autoNext) => setConfig((prev) => ({ ...prev, autoNext }))}
-              label={TODO_PAGE_STRINGS.autoNext}
+              label={strings.ear.autoNext}
             />
           </div>
         </Card>

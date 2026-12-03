@@ -43,7 +43,6 @@ import {
   VolumeIcon,
 } from '@/ui';
 import { cn } from '@/ui/cn';
-import { TODO_PAGE_STRINGS } from './pageUtils';
 
 const D = strings.device;
 const C = strings.common;
@@ -51,9 +50,9 @@ const METRO_BPM = 80;
 const EMPTY = '—';
 
 const KEYBOARD_SIZE_TABS = [
-  { value: '61', label: strings.piano.size61, badge: 'C2–C7' },
-  { value: '76', label: strings.piano.size76, badge: 'E1–G7' },
-  { value: '88', label: strings.piano.size88, badge: 'A0–C8' },
+  { value: '61', label: strings.piano.size61 },
+  { value: '76', label: strings.piano.size76 },
+  { value: '88', label: strings.piano.size88 },
 ] as const;
 
 const AUDIO_TEXT: Record<AudioStatus, string> = {
@@ -253,8 +252,8 @@ const DeviceLiveKeyboard = memo(function DeviceLiveKeyboard({
           className="p-4"
         />
         <StatTile
-          label={t(D.sustainPedal, { state: '' }).replace(/:\s*$/, '')}
-          value={midi.sustain ? D.pedalDown : D.pedalUp}
+          label={D.status}
+          value={t(D.sustainPedal, { state: midi.sustain ? D.pedalDown : D.pedalUp })}
           tone={midi.sustain ? 'hint' : 'neutral'}
           hint={
             detectedRange
@@ -267,9 +266,14 @@ const DeviceLiveKeyboard = memo(function DeviceLiveKeyboard({
           className="p-4"
         />
         <StatTile
-          label={t(D.latency, { ms: '' }).replace(/:\s*ms$/, '')}
-          value={midi.lastLatencyMs === null ? EMPTY : midi.lastLatencyMs.toFixed(1)}
-          unit={midi.lastLatencyMs !== null ? 'ms' : undefined}
+          label={t(D.latency, {
+            ms: midi.lastLatencyMs === null ? EMPTY : midi.lastLatencyMs.toFixed(1),
+          })}
+          value={
+            midi.lastLatencyMs === null
+              ? EMPTY
+              : t(C.milliseconds, { n: midi.lastLatencyMs.toFixed(1) })
+          }
           tone={
             midi.lastLatencyMs === null
               ? 'neutral'
@@ -578,7 +582,7 @@ export function DeviceCheckPage() {
           <div className="flex items-center gap-2.5">
             <KeyboardIcon size={20} className="text-primary-text" />
             <div>
-              <CardTitle as="h2">{TODO_PAGE_STRINGS.keyboardMapTitle}</CardTitle>
+              <CardTitle as="h2">{D.keyboardMapTitle}</CardTitle>
               <CardDescription>{strings.shortcuts.octave}</CardDescription>
             </div>
           </div>
@@ -587,7 +591,7 @@ export function DeviceCheckPage() {
               {keyboardFallback ? C.on : C.off}
             </Badge>
             <Badge variant="primary" size="sm">
-              {t(TODO_PAGE_STRINGS.octaveCurrent, { octave })}
+              {t(D.octaveCurrent, { octave })}
             </Badge>
           </div>
         </div>

@@ -38,10 +38,9 @@ import {
 } from '@/ui';
 import { cn } from '@/ui/cn';
 import {
-  TODO_PAGE_STRINGS,
   formatMusicalKey,
   hasModifierKey,
-  isTypingTarget,
+  isInteractiveTarget,
   toggleInList,
 } from './pageUtils';
 
@@ -59,15 +58,15 @@ function useDrillShortcuts(api: ChordDrillApi) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || hasModifierKey(e) || isTypingTarget(e.target)) return;
+      if (e.repeat || hasModifierKey(e) || isInteractiveTarget(e.target)) return;
       const a = apiRef.current;
       if (e.code === 'Enter' || e.code === 'NumpadEnter') {
         e.preventDefault();
         a.next();
-      } else if (e.code === 'Escape') {
+      } else if (e.code === 'Escape' && a.status === 'running') {
         e.preventDefault();
         a.stop();
-      } else if (e.code === 'KeyH' && !isKeyboardFallbackEnabled()) {
+      } else if (e.code === 'KeyH' && a.status === 'running' && !isKeyboardFallbackEnabled()) {
         e.preventDefault();
         a.hint();
       }
@@ -204,6 +203,16 @@ export function ChordDrillPage() {
   const running = drill.status === 'running';
   const { prompt, feedback, score } = drill;
   const accuracyPct = Math.round(score.accuracy * 100);
+  const practiceRegionRef = useRef<HTMLElement | null>(null);
+  const wasStageReadyRef = useRef(false);
+  const stageReady = running && prompt !== null;
+
+  useEffect(() => {
+    if (stageReady && !wasStageReadyRef.current) {
+      practiceRegionRef.current?.focus({ preventScroll: true });
+    }
+    wasStageReadyRef.current = stageReady;
+  }, [stageReady]);
 
   const displayStatus: ChordDisplayStatus =
     feedback.status === 'correct'
@@ -291,8 +300,7 @@ export function ChordDrillPage() {
       <section aria-label={strings.common.score} className="grid grid-cols-3 gap-3 sm:gap-4">
         <StatTile
           label={strings.common.accuracy}
-          value={score.total > 0 ? accuracyPct : '—'}
-          unit={score.total > 0 ? '%' : undefined}
+          value={score.total > 0 ? t(strings.common.percent, { n: accuracyPct }) : '—'}
           tone={score.total > 0 ? (accuracyPct >= 80 ? 'correct' : 'primary') : 'neutral'}
           delta={
             score.total > 0
@@ -316,8 +324,11 @@ export function ChordDrillPage() {
         />
         <StatTile
           label={strings.common.reactionTime}
-          value={score.avgReactionMs !== null ? score.avgReactionMs : '—'}
-          unit={score.avgReactionMs !== null ? 'ms' : undefined}
+          value={
+            score.avgReactionMs !== null
+              ? t(strings.common.milliseconds, { n: score.avgReactionMs })
+              : '—'
+          }
           tone={score.avgReactionMs !== null ? 'primary' : 'neutral'}
           icon={<TimerIcon size={17} />}
           className="p-3.5 sm:p-5"
@@ -326,7 +337,12 @@ export function ChordDrillPage() {
 
       {/* Sân khấu tập chính */}
       {running && prompt && (
-        <section aria-label={strings.drill.prompt} className="flex flex-col gap-4">
+        <section
+          ref={practiceRegionRef}
+          tabIndex={-1}
+          aria-label={strings.drill.prompt}
+          className="flex flex-col gap-4 focus:outline-none"
+        >
           <ChordDisplay
             symbol={prompt.display}
             inversionLabel={prompt.inversionLabel}
@@ -395,7 +411,7 @@ export function ChordDrillPage() {
               </Button>
             </div>
             {keyboardFallback && (
-              <p className="text-ui-xs text-fg-muted">{TODO_PAGE_STRINGS.hintDisabledByFallback}</p>
+              <p className="text-ui-xs text-fg-muted">{strings.drill.hintDisabledByFallback}</p>
             )}
           </div>
         </section>
@@ -443,7 +459,7 @@ export function ChordDrillPage() {
           {drill.history.length > 0 && (
             <div className="border-t border-border pt-4">
               <h3 className="mb-2.5 text-ui-xs font-mono uppercase tracking-wider text-fg-muted">
-                {TODO_PAGE_STRINGS.recentHistory}
+                {strings.common.recentHistory}
               </h3>
               <ul className="flex flex-wrap gap-2">
                 {drill.history.map((item, idx) => (
@@ -483,8 +499,8 @@ export function ChordDrillPage() {
 
           {/* Tone */}
           <fieldset className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <legend className="text-base font-semibold text-fg">{strings.drill.keys}</legend>
+            <legend className="mb-3 text-base font-semibold text-fg">{strings.drill.keys}</legend>
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant={allKeysSelected ? 'secondary' : 'outline'}
                 size="sm"
@@ -497,8 +513,6 @@ export function ChordDrillPage() {
               >
                 {strings.drill.allKeys}
               </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
               {KEY_NAMES.map((k) => (
                 <ChoiceChip
                   key={k}
@@ -514,49 +528,59 @@ export function ChordDrillPage() {
           </fieldset>
 
           {/* Loại hợp âm */}
-          <fieldset className="flex flex-col gap-3 border-t border-border pt-5">
-            <legend className="text-base font-semibold text-fg">{strings.drill.qualities}</legend>
-            <div className="flex flex-wrap gap-2">
-              {CHORD_QUALITIES.map((q: ChordQuality) => (
-                <ChoiceChip
-                  key={q}
-                  selected={config.qualities.includes(q)}
-                  onClick={() =>
-                    setConfig((prev) => ({ ...prev, qualities: toggleInList(prev.qualities, q) }))
-                  }
-                >
-                  {strings.theory.qualitySymbols[q]}
-                </ChoiceChip>
-              ))}
-            </div>
-          </fieldset>
+          <div className="border-t border-border pt-5">
+            <fieldset className="flex flex-col gap-3">
+              <legend className="mb-3 text-base font-semibold text-fg">
+                {strings.drill.qualities}
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {CHORD_QUALITIES.map((q: ChordQuality) => (
+                  <ChoiceChip
+                    key={q}
+                    selected={config.qualities.includes(q)}
+                    onClick={() =>
+                      setConfig((prev) => ({ ...prev, qualities: toggleInList(prev.qualities, q) }))
+                    }
+                  >
+                    {strings.theory.qualitySymbols[q]}
+                  </ChoiceChip>
+                ))}
+              </div>
+            </fieldset>
+          </div>
 
           {/* Thế đảo */}
-          <fieldset className="flex flex-col gap-3 border-t border-border pt-5">
-            <legend className="text-base font-semibold text-fg">{strings.drill.inversions}</legend>
-            <div className="flex flex-wrap gap-2">
-              {INVERSIONS.map((inv) => (
-                <ChoiceChip
-                  key={inv}
-                  selected={config.inversions.includes(inv)}
-                  onClick={() =>
-                    setConfig((prev) => ({
-                      ...prev,
-                      inversions: toggleInList(prev.inversions, inv),
-                    }))
-                  }
-                >
-                  {strings.theory.inversionsLong[inv]}
-                </ChoiceChip>
-              ))}
-            </div>
-            <p className="text-ui-xs text-fg-muted leading-relaxed">{strings.drill.inversionNote}</p>
-          </fieldset>
+          <div className="border-t border-border pt-5">
+            <fieldset className="flex flex-col gap-3">
+              <legend className="mb-3 text-base font-semibold text-fg">
+                {strings.drill.inversions}
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {INVERSIONS.map((inv) => (
+                  <ChoiceChip
+                    key={inv}
+                    selected={config.inversions.includes(inv)}
+                    onClick={() =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        inversions: toggleInList(prev.inversions, inv),
+                      }))
+                    }
+                  >
+                    {strings.theory.inversionsLong[inv]}
+                  </ChoiceChip>
+                ))}
+              </div>
+              <p className="text-ui-xs text-fg-muted leading-relaxed">
+                {strings.drill.inversionNote}
+              </p>
+            </fieldset>
+          </div>
 
           {/* Số câu & Giới hạn thời gian */}
           <div className="grid grid-cols-1 gap-5 border-t border-border pt-5 sm:grid-cols-2">
             <fieldset className="flex flex-col gap-2.5">
-              <legend className="text-base font-semibold text-fg">
+              <legend className="mb-2.5 text-base font-semibold text-fg">
                 {strings.drill.questionCount}
               </legend>
               <div className="flex flex-wrap gap-2">
@@ -566,15 +590,15 @@ export function ChordDrillPage() {
                     selected={config.count === n}
                     onClick={() => setConfig((prev) => ({ ...prev, count: n }))}
                   >
-                    {n === undefined ? TODO_PAGE_STRINGS.unlimited : String(n)}
+                    {n === undefined ? strings.drill.endless : String(n)}
                   </ChoiceChip>
                 ))}
               </div>
             </fieldset>
 
             <fieldset className="flex flex-col gap-2.5">
-              <legend className="text-base font-semibold text-fg">
-                {TODO_PAGE_STRINGS.timeLimit}
+              <legend className="mb-2.5 text-base font-semibold text-fg">
+                {strings.drill.timeLimit}
               </legend>
               <div className="flex flex-wrap gap-2">
                 {TIME_LIMITS.map((ms) => (
@@ -584,7 +608,7 @@ export function ChordDrillPage() {
                     onClick={() => setConfig((prev) => ({ ...prev, timeLimitMs: ms }))}
                   >
                     {ms === undefined
-                      ? TODO_PAGE_STRINGS.unlimited
+                      ? strings.drill.noLimit
                       : t(strings.common.seconds, { n: ms / 1000 })}
                   </ChoiceChip>
                 ))}

@@ -20,7 +20,6 @@ import {
   SunIcon,
 } from '@/ui';
 import { cn } from '@/ui/cn';
-import { TODO_PAGE_STRINGS } from './pageUtils';
 
 export interface AppShellProps {
   children: ReactNode;
@@ -72,9 +71,7 @@ const MidiStatusIndicator = memo(function MidiStatusIndicator({
       ? strings.device.statusNoDevice
       : strings.device.statusIdle;
 
-  const shortText = connected
-    ? TODO_PAGE_STRINGS.midiShortConnected
-    : TODO_PAGE_STRINGS.midiShortDisconnected;
+  const shortText = connected ? strings.nav.midiConnected : strings.nav.midiDisconnected;
 
   return (
     <Link
@@ -159,7 +156,7 @@ export function AppShell({ children, previewPath }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
 
   return (
-    <div className="flex min-h-screen w-full bg-bg text-fg">
+    <div className="flex min-h-dvh w-full bg-bg text-fg">
       {/* Skip-to-content link (WCAG 2.2) */}
       <a
         href="#main-content"
@@ -172,126 +169,132 @@ export function AppShell({ children, previewPath }: AppShellProps) {
         {strings.nav.skipToContent}
       </a>
 
-      {/* Desktop Sidebar (thu gọn được khi tập) */}
-      <aside
-        aria-label={strings.nav.menu}
+      {/* Desktop Sidebar (thu gọn được khi tập; rail kéo hết chiều cao trang, aside sticky full viewport h-dvh) */}
+      <div
         className={cn(
-          'hidden md:flex md:flex-col md:shrink-0 sticky top-0 h-screen border-r border-border bg-surface',
-          'transition-[width] duration-fast',
+          'hidden md:block md:shrink-0 border-r border-border bg-surface transition-[width] duration-fast',
           collapsed ? 'w-[76px]' : 'w-64',
         )}
       >
-        {/* Brand + nút thu gọn */}
-        <div
-          className={cn(
-            'flex items-center border-b border-border px-3 py-4',
-            collapsed ? 'flex-col gap-3' : 'justify-between gap-2 px-4',
-          )}
-        >
-          <Link
-            to="/"
-            className="flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span
-              aria-hidden="true"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary font-display text-lg font-bold text-primary-fg shadow-sm"
-            >
-              PE
-            </span>
-            {!collapsed && (
-              <span className="min-w-0">
-                <span className="block font-display text-lg font-bold tracking-tight text-fg leading-tight">
-                  {strings.app.name}
-                </span>
-                <span className="block truncate text-ui-xs text-fg-muted">
-                  {strings.app.tagline}
-                </span>
-              </span>
-            )}
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => setCollapsed((prev) => !prev)}
-            aria-label={collapsed ? strings.nav.expand : strings.nav.collapse}
-            aria-expanded={!collapsed}
-            title={collapsed ? strings.nav.expand : strings.nav.collapse}
-            className={cn(
-              'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-fg-muted cursor-pointer',
-              'hover:bg-surface-elevated hover:text-fg transition-colors duration-fast',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            )}
-          >
-            {collapsed ? <PanelLeftOpenIcon size={18} /> : <PanelLeftCloseIcon size={18} />}
-          </button>
-        </div>
-
-        {/* Navigation links */}
-        <nav
+        <aside
           aria-label={strings.nav.menu}
-          className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4"
+          className="sticky top-0 flex h-dvh flex-col overflow-hidden"
         >
-          {ACTIVE_NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              title={collapsed ? item.label : undefined}
-              aria-label={collapsed ? item.label : undefined}
-              className={({ isActive }) => {
-                const active = previewPath ? previewPath === item.to : isActive;
-                return cn(
-                  'flex min-h-11 items-center rounded-md text-ui-sm font-medium transition-colors duration-fast',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-surface',
-                  collapsed ? 'justify-center px-0' : 'gap-3 px-3',
-                  active
-                    ? 'bg-primary-soft text-primary-text border border-primary-border font-semibold'
-                    : 'text-fg-muted border border-transparent hover:bg-surface-elevated hover:text-fg',
-                );
-              }}
-            >
-              <span className="inline-flex shrink-0">{item.icon(20)}</span>
-              {!collapsed && <span className="truncate">{item.label}</span>}
-            </NavLink>
-          ))}
-
-          {/* Divider + mục sắp có */}
-          <div className="my-2 border-t border-border" role="separator" />
-
-          {UPCOMING_NAV_ITEMS.map((item) => (
-            <div
-              key={item.to}
-              aria-disabled="true"
-              title={`${item.label} — ${TODO_PAGE_STRINGS.comingSoon}`}
+          {/* Brand + nút thu gọn */}
+          <div
+            className={cn(
+              'flex items-center border-b border-border px-3 py-4',
+              collapsed ? 'flex-col gap-3' : 'justify-between gap-2 px-4',
+            )}
+          >
+            <Link
+              to="/"
               className={cn(
-                'flex min-h-10 items-center rounded-md text-ui-sm text-fg-subtle opacity-65 select-none cursor-not-allowed',
-                collapsed ? 'justify-center px-0' : 'justify-between gap-2 px-3',
+                'flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                !collapsed && 'min-w-0 flex-1',
               )}
             >
-              <span className="inline-flex min-w-0 items-center gap-3">
-                <span className="inline-flex shrink-0">{item.icon(18)}</span>
-                {!collapsed && <span className="truncate">{item.label}</span>}
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary font-display text-lg font-bold text-primary-fg shadow-sm"
+              >
+                PE
               </span>
               {!collapsed && (
-                <Badge variant="neutral" size="sm" className="text-[11px] px-2 py-0">
-                  {TODO_PAGE_STRINGS.comingSoon}
-                </Badge>
+                <span className="min-w-0">
+                  <span className="block font-display text-lg font-bold tracking-tight text-fg leading-tight">
+                    {strings.app.name}
+                  </span>
+                  <span className="block truncate text-ui-xs text-fg-muted">
+                    {strings.app.tagline}
+                  </span>
+                </span>
               )}
-            </div>
-          ))}
-        </nav>
+            </Link>
 
-        {/* Sidebar Footer: MIDI status + Theme toggle */}
-        <div
-          className={cn(
-            'flex flex-col gap-2.5 border-t border-border p-3',
-            collapsed && 'items-center',
-          )}
-        >
-          <MidiStatusIndicator collapsed={collapsed} />
-          <ThemeToggleButton collapsed={collapsed} />
-        </div>
-      </aside>
+            <button
+              type="button"
+              onClick={() => setCollapsed((prev) => !prev)}
+              aria-label={collapsed ? strings.nav.expand : strings.nav.collapse}
+              aria-expanded={!collapsed}
+              title={collapsed ? strings.nav.expand : strings.nav.collapse}
+              className={cn(
+                'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-fg-muted cursor-pointer',
+                'hover:bg-surface-elevated hover:text-fg transition-colors duration-fast',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              )}
+            >
+              {collapsed ? <PanelLeftOpenIcon size={18} /> : <PanelLeftCloseIcon size={18} />}
+            </button>
+          </div>
+
+          {/* Navigation links */}
+          <nav
+            aria-label={strings.nav.menu}
+            className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4"
+          >
+            {ACTIVE_NAV_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                title={collapsed ? item.label : undefined}
+                aria-label={collapsed ? item.label : undefined}
+                className={({ isActive }) => {
+                  const active = previewPath ? previewPath === item.to : isActive;
+                  return cn(
+                    'flex min-h-11 items-center rounded-md text-ui-sm font-medium transition-colors duration-fast',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-surface',
+                    collapsed ? 'justify-center px-0' : 'gap-3 px-3',
+                    active
+                      ? 'bg-primary-soft text-primary-text border border-primary-border font-semibold'
+                      : 'text-fg-muted border border-transparent hover:bg-surface-elevated hover:text-fg',
+                  );
+                }}
+              >
+                <span className="inline-flex shrink-0">{item.icon(20)}</span>
+                {!collapsed && <span className="truncate">{item.label}</span>}
+              </NavLink>
+            ))}
+
+            {/* Divider + mục sắp có */}
+            <div className="my-2 border-t border-border" role="separator" />
+
+            {UPCOMING_NAV_ITEMS.map((item) => (
+              <div
+                key={item.to}
+                aria-disabled="true"
+                title={`${item.label} — ${strings.nav.comingSoon}`}
+                className={cn(
+                  'flex min-h-10 items-center rounded-md text-ui-sm text-fg-subtle opacity-65 select-none cursor-not-allowed',
+                  collapsed ? 'justify-center px-0' : 'justify-between gap-2 px-3',
+                )}
+              >
+                <span className="inline-flex min-w-0 items-center gap-3">
+                  <span className="inline-flex shrink-0">{item.icon(18)}</span>
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                </span>
+                {!collapsed && (
+                  <Badge variant="neutral" size="sm" className="text-[11px] px-2 py-0">
+                    {strings.nav.comingSoon}
+                  </Badge>
+                )}
+              </div>
+            ))}
+          </nav>
+
+          {/* Sidebar Footer: MIDI status + Theme toggle */}
+          <div
+            className={cn(
+              'flex flex-col gap-2.5 border-t border-border p-3',
+              collapsed && 'items-center',
+            )}
+          >
+            <MidiStatusIndicator collapsed={collapsed} />
+            <ThemeToggleButton collapsed={collapsed} />
+          </div>
+        </aside>
+      </div>
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">

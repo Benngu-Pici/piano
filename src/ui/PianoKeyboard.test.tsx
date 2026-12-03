@@ -97,4 +97,18 @@ describe('PianoKeyboard', () => {
     expect(onKeyUp).toHaveBeenCalledTimes(1);
     expect(onKeyUp).toHaveBeenCalledWith(MIDDLE_C_MIDI);
   });
+
+  it('keeps interactive piano keys out of the Tab order (tabIndex=-1) inside a named group', () => {
+    const { container } = render(
+      <PianoKeyboard range={PIANO_RANGES[61]} onKeyDown={vi.fn()} onKeyUp={vi.fn()} />,
+    );
+
+    const group = container.querySelector('svg[role="group"]');
+    expect(group?.getAttribute('aria-label')).toBeTruthy();
+
+    const keys = container.querySelectorAll('[data-midi]');
+    expect(keys.length).toBe(61);
+    expect(container.querySelectorAll('[data-midi][tabindex="0"]').length).toBe(0);
+    expect(container.querySelectorAll('[data-midi][tabindex="-1"]').length).toBe(61);
+  });
 });
