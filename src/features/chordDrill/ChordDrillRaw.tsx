@@ -7,7 +7,6 @@ import { hasModifier, isTypingTarget } from '../shared/keyboard';
 import type { ChordDrillApi, ChordDrillConfig, DrillInversion } from './contract';
 import { defaultChordDrillConfig } from './generator';
 import { feedbackMessage } from './messages';
-import { DRILL_TODO_STRINGS } from './strings.todo';
 import { useChordDrill } from './useChordDrill';
 
 const INVERSIONS: readonly DrillInversion[] = [0, 1, 2, 3];
@@ -123,12 +122,12 @@ export function ChordDrillRaw() {
                 checked={config.count === n}
                 onChange={() => setConfig({ ...config, count: n })}
               />
-              {n ?? DRILL_TODO_STRINGS.endless}
+              {n ?? strings.drill.endless}
             </label>
           ))}
         </fieldset>
         <fieldset disabled={running}>
-          <legend>{DRILL_TODO_STRINGS.timeLimit}</legend>
+          <legend>{strings.drill.timeLimit}</legend>
           {TIME_LIMITS.map((ms) => (
             <label key={ms ?? 'none'}>
               <input
@@ -138,7 +137,7 @@ export function ChordDrillRaw() {
                 onChange={() => setConfig({ ...config, timeLimitMs: ms })}
               />
               {ms === undefined
-                ? DRILL_TODO_STRINGS.noLimit
+                ? strings.drill.noLimit
                 : t(strings.common.seconds, { n: ms / 1000 })}
             </label>
           ))}

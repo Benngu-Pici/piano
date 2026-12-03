@@ -5,7 +5,6 @@ import { useSettings } from '@/store/settings';
 import { degreeFromCode, hasModifier, isTypingTarget } from '../shared/keyboard';
 import type { EarDegreeApi, EarDegreeConfig, EarDegreeFeedback, EarLevel } from './contract';
 import { ALL_DEGREES, defaultEarDegreeConfig, rangeOf } from './generator';
-import { EAR_TODO_STRINGS } from './strings.todo';
 import { useEarDegree } from './useEarDegree';
 
 const LEVELS: readonly EarLevel[] = ['note', 'bass', 'chord'];
@@ -52,7 +51,7 @@ function feedbackText(f: EarDegreeFeedback, revealLabel: string): string {
     degree: correct,
     name: `${strings.theory.degreeNames[correct]} · ${revealLabel}`,
   });
-  if (f.skipped) return `${EAR_TODO_STRINGS.skipped} — ${answer}`;
+  if (f.skipped) return `${strings.ear.skipped} — ${answer}`;
   if (f.status === 'correct') {
     const ms =
       f.reactionMs === null ? '' : ` ${t(strings.common.milliseconds, { n: f.reactionMs })}`;
@@ -60,7 +59,7 @@ function feedbackText(f: EarDegreeFeedback, revealLabel: string): string {
   }
   const given =
     f.answeredLabel !== null && f.answeredLabel !== String(f.answered)
-      ? t(EAR_TODO_STRINGS.outOfScale, { label: f.answeredLabel })
+      ? t(strings.ear.outOfScale, { label: f.answeredLabel })
       : String(f.answered ?? '');
   return `${strings.feedback.wrongIcon} ${strings.feedback.wrong} — ${t(strings.feedback.youAnswered, { answer: given })} · ${answer}`;
 }
@@ -102,14 +101,14 @@ export function EarDegreeRaw() {
             </label>
           ))}
           <p>
-            {t(EAR_TODO_STRINGS.range, {
+            {t(strings.ear.range, {
               low: prettyNote(midiToNoteName(range.low)),
               high: prettyNote(midiToNoteName(range.high)),
             })}
           </p>
         </fieldset>
         <fieldset disabled={running}>
-          <legend>{EAR_TODO_STRINGS.keysPool}</legend>
+          <legend>{strings.ear.keysPool}</legend>
           {KEY_NAMES.map((k) => (
             <label key={k}>
               <input
@@ -147,7 +146,7 @@ export function EarDegreeRaw() {
                 checked={config.count === n}
                 onChange={() => setConfig({ ...config, count: n })}
               />
-              {n ?? EAR_TODO_STRINGS.endless}
+              {n ?? strings.ear.endless}
             </label>
           ))}
           <label>
@@ -156,10 +155,10 @@ export function EarDegreeRaw() {
               checked={config.autoNext}
               onChange={(e) => setConfig({ ...config, autoNext: e.target.checked })}
             />
-            {EAR_TODO_STRINGS.autoNext}
+            {strings.ear.autoNext}
           </label>
         </fieldset>
-        {ear.invalidConfig && <p role="alert">{EAR_TODO_STRINGS.noSelection}</p>}
+        {ear.invalidConfig && <p role="alert">{strings.ear.noSelection}</p>}
       </section>
 
       <section aria-live="polite">
