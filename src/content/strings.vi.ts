@@ -418,6 +418,7 @@ export const strings = {
       'Dán lời có hợp âm dạng ChordPro: [C]Lời [G]bài. Hỗ trợ {title:}, {key:}, {tempo:}.',
     chordproPlaceholder: '{title: Tên bài}\n{key: C}\n{tempo: 72}\n\n[C]Lời bài [G]hát…',
     parseError: 'Không đọc được ChordPro ở dòng {line}: {reason}',
+    parseWarning: 'Dòng {line}: {reason} — vẫn lưu được, hợp âm sẽ hiện đúng như bạn gõ.',
     originalKey: 'Tone gốc: {key}',
     currentKey: 'Tone đang đàn: {key}',
     transposeUp: '+1',
