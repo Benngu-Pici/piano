@@ -10,20 +10,20 @@ Trạng thái: todo · in-progress · review · done · blocked
 | T-002 | 5 subagent trong .claude/agents | claude | – | done | | |
 | T-003 | docs/* (TASKS, PROGRESS, DECISIONS, BUGS, UI_BRIEF, AG_DESIGNER, AG_TESTER) | claude | – | done | | |
 | T-004 | Worktree ../pianoear-ag (ag/ui) + scripts/ag.ps1, ag.sh | claude | T-001 | done | | |
-| T-005 | Kiểm tra agy + skill UI UX Pro Max | claude | – | blocked | PING | agy 1.5.22 OK; KHÔNG thấy skill UI UX Pro Max trong 113 skill (docs/ag_jobs/PING.result.md) |
+| T-005 | Kiểm tra agy + skill UI UX Pro Max | claude | – | done | PING2 | skill chép từ Vietverse vào ../pianoear-ag/.agents/skills (git-ignored) |
 
 ## S1 — Engine + MIDI/Audio + Content + Design system
 | ID | Task | Owner | Phụ thuộc | Trạng thái | Job AG | Ghi chú |
 |----|------|-------|-----------|------------|--------|---------|
-| T-010 | identifyChord (đảo, slash, voicing rải nhiều quãng 8) + chordToMidi + matchesTarget | music-engine | T-001 | todo | | |
-| T-011 | transpose ChordPro, toDegree/toRoman | music-engine | T-001 | todo | | |
-| T-012 | progressionInKey, randomKey, scaleDegreeOf, prettyNote (ưu tiên giáng) | music-engine | T-001 | todo | | coverage ≥ 90% |
-| T-020 | midiInput + useMidiInput (reconnect, sustain, held notes, subscribe bus) | midi-audio | T-001 | todo | | |
-| T-021 | chordCapture 120 ms + pedal; keyboardFallback | midi-audio | T-020 | todo | | |
-| T-022 | audio.ts (smplr): playChord, playSequence, playCadence; metronome AudioContext-time | midi-audio | T-001 | todo | | |
-| T-023 | DeviceCheck thô + docs/QA_MANUAL.md | midi-audio | T-020 | todo | | |
-| T-040 | schemas zod + progressions + roadmap + patterns + songs (lời giả) + strings.vi | content-curator | T-001 | todo | | |
-| T-030 | Design system + PianoKeyboard + ChordDisplay | AG-Designer | T-001 | todo | JOB-001 | |
+| T-010 | identifyChord (đảo, slash, voicing rải nhiều quãng 8) + chordToMidi + matchesTarget | music-engine | T-001 | in-progress | | |
+| T-011 | transpose ChordPro, toDegree/toRoman | music-engine | T-001 | in-progress | | |
+| T-012 | progressionInKey, randomKey, scaleDegreeOf, prettyNote (ưu tiên giáng) | music-engine | T-001 | in-progress | | coverage ≥ 90% |
+| T-020 | midiInput + useMidiInput (reconnect, sustain, held notes, subscribe bus) | midi-audio | T-001 | in-progress | | |
+| T-021 | chordCapture 120 ms + pedal; keyboardFallback | midi-audio | T-020 | in-progress | | |
+| T-022 | audio.ts (smplr): playChord, playSequence, playCadence; metronome AudioContext-time | midi-audio | T-001 | in-progress | | |
+| T-023 | DeviceCheck thô + docs/QA_MANUAL.md | midi-audio | T-020 | in-progress | | |
+| T-040 | schemas zod + progressions + roadmap + patterns + songs (lời giả) + strings.vi | content-curator | T-001 | in-progress | | |
+| T-030 | Design system + PianoKeyboard + ChordDisplay | AG-Designer | T-001 | in-progress | JOB-001 | |
 | T-090 | QA S1: verify + review engine/io/content | qa-reviewer | T-010..T-040 | todo | | |
 
 ## S2 — F1 + F2 end-to-end (MVP)
