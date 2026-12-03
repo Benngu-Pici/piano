@@ -90,12 +90,11 @@ describe('createChordCapture', () => {
     expect(chords[9]).toEqual([69, 73, 76]);
   });
 
-  it("default keeps a pedalled bass below the new chord (two-hand spread)", () => {
+  it('default keeps a pedalled bass below the new chord (two-hand spread)', () => {
     const chords: CapturedChord[] = [];
     const cap = createChordCapture({
       onChord: (c) => chords.push(c),
       now,
-      includeSustained: 'bass',
     });
     cap.handle(on(36)); // left hand bass
     cap.handle(ped(true));
@@ -155,7 +154,11 @@ describe('createChordCapture', () => {
   it("includeSustained:'group' (or false) also drops a pedalled bass from before", () => {
     for (const mode of ['group', false] as const) {
       const chords: number[][] = [];
-      const cap = createChordCapture({ onChord: (c) => chords.push(c.notes), now, includeSustained: mode });
+      const cap = createChordCapture({
+        onChord: (c) => chords.push(c.notes),
+        now,
+        includeSustained: mode,
+      });
       cap.handle(ped(true));
       cap.handle(on(36));
       advance(150);

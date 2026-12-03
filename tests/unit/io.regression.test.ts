@@ -58,7 +58,11 @@ describe('chordCapture with sustain pedal (QA regression)', () => {
   it('bass struck first, released under pedal, RH chord later → full chord C', () => {
     const clock = manualClock();
     const got: CapturedChord[] = [];
-    const cap = createChordCapture({ ...clock, includeSustained: 'bass', onChord: (c) => got.push(c) });
+    const cap = createChordCapture({
+      ...clock,
+      includeSustained: 'bass',
+      onChord: (c) => got.push(c),
+    });
     cap.handle(pedal(true, 0));
     cap.handle(on(36, 0)); // C2
     clock.advance(150); // window closes → bass-only group

@@ -1,4 +1,4 @@
-# Chạy 1 job Antigravity headless trong worktree ../pianoear-ag
+﻿# Chạy 1 job Antigravity headless trong worktree ../pianoear-ag
 # Dùng: powershell -File scripts/ag.ps1 -JobId JOB-001 [-Role AG-Designer] [-Short]
 param(
   [Parameter(Mandatory = $true)][string]$JobId,
