@@ -1,3 +1,4 @@
+import { chordPitchClasses, parseChordSymbol, progressionInKey, transpose } from '@/engine';
 import {
   AccompPatternSchema,
   DEGREE_REGEX,
@@ -32,11 +33,54 @@ describe('content', () => {
   });
 
   it('degree regex accepts/rejects as documented', () => {
-    for (const ok of ['1', '6m', '5/7', '6m/5', 'b7', '#4dim', '1maj7', '2m7', '5sus4', '1add9']) {
+    for (const ok of [
+      '1',
+      '6m',
+      '5/7',
+      '6m/5',
+      'b7',
+      '#4dim',
+      '1maj7',
+      '2m7',
+      '5sus4',
+      '1add9',
+      '3M',
+      '2M/#4',
+    ]) {
       expect(DEGREE_REGEX.test(ok)).toBe(true);
     }
-    for (const bad of ['0', '8', 'vi', '6min', '5/', '/5', '6M']) {
+    for (const bad of ['0', '8', 'vi', '6min', '5/', '/5', '6MM', '3Mm']) {
       expect(DEGREE_REGEX.test(bad)).toBe(false);
+    }
+  });
+
+  it('every progression realises to its exampleInC via the engine', () => {
+    for (const p of progressions) {
+      expect(progressionInKey(p.degrees, 'C'), p.id).toEqual(p.exampleInC.split(/\s+/));
+    }
+  });
+
+  it('sample songs round-trip through transpose(+2, -2)', () => {
+    const chordsOf = (text: string): string[] =>
+      [...text.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1] ?? '');
+    const fingerprint = (sym: string): string => {
+      const parsed = parseChordSymbol(sym);
+      expect(parsed, sym).not.toBeNull();
+      const pcs = [...chordPitchClasses(sym)].sort((a, b) => a - b).join(',');
+      return `${pcs}|${parsed?.bass ?? ''}`;
+    };
+    for (const s of songs) {
+      const original = chordsOf(s.chordpro);
+      expect(original.length, s.id).toBeGreaterThan(0);
+      const up = transpose(s.chordpro, 2);
+      expect(up).not.toBe(s.chordpro);
+      const back = chordsOf(transpose(up, -2));
+      expect(back).toHaveLength(original.length);
+      back.forEach((sym, i) => {
+        const orig = original[i] ?? '';
+        expect(chordPitchClasses(sym), `${s.id}: ${orig}`).toEqual(chordPitchClasses(orig));
+        expect(fingerprint(sym)).toBe(fingerprint(orig));
+      });
     }
   });
 

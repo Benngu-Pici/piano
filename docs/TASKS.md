@@ -23,7 +23,7 @@ Trạng thái: todo · in-progress · review · done · blocked
 | T-022 | audio.ts (smplr): playChord, playSequence, playCadence; metronome AudioContext-time | midi-audio | T-001 | done | | |
 | T-023 | DeviceCheck thô + docs/QA_MANUAL.md | midi-audio | T-020 | done | | |
 | T-040 | schemas zod + progressions + roadmap + patterns + songs (lời giả) + strings.vi | content-curator | T-001 | done | | |
-| T-041 | Thêm hậu tố "M" (trưởng trên bậc 2/3/6, vd "3M" = E trong C) vào DEGREE_REGEX + test cross-check exampleInC == progressionInKey | content-curator | T-012 | todo | | yêu cầu từ music-engine; quy ước: số trơn = hợp âm diatonic |
+| T-041 | Thêm hậu tố "M" (trưởng trên bậc 2/3/6, vd "3M" = E trong C) vào DEGREE_REGEX + test cross-check exampleInC == progressionInKey | content-curator | T-012 | done | | yêu cầu từ music-engine; quy ước: số trơn = hợp âm diatonic |
 | T-030 | Design system + PianoKeyboard + ChordDisplay | AG-Designer | T-001 | in-progress | JOB-001 | |
 | T-090 | QA S1: verify + review engine/io/content | qa-reviewer | T-010..T-040 | todo | | |
 

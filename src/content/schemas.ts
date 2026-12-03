@@ -4,15 +4,33 @@ import { z } from 'zod';
 /* Bậc hợp âm (degree string)                                          */
 /* ------------------------------------------------------------------ */
 
-/** Hậu tố loại hợp âm mà engine hiểu. Không hậu tố = mặc định diatonic trong giọng trưởng. */
-export const DEGREE_QUALITY_SUFFIXES = ['m', '7', 'maj7', 'm7', 'sus4', 'add9', 'dim'] as const;
+/**
+ * Hậu tố loại hợp âm mà engine hiểu (khớp `parseDegree` trong src/engine/degrees.ts).
+ *
+ * Quy ước của engine:
+ * - Không hậu tố = hợp âm 3 nốt DIATONIC của giọng: ở C, "1" → C, "2" → Dm, "3" → Em,
+ *   "6" → Am, "7" → Bdim. Bậc có dấu hóa (b/#) không hậu tố = trưởng ("b7" → Bb).
+ * - "M" = ép thành hợp âm TRƯỞNG trên bậc vốn thứ/giảm: "3M" → E, "2M" → D, "6M" → A ở C.
+ *   `toDegree()` của engine sinh ra dạng "3M" nên dữ liệu phải chấp nhận nó.
+ * - "m" vẫn được viết tường minh ("6m", "3m") cho dễ đọc, dù trùng với mặc định diatonic.
+ */
+export const DEGREE_QUALITY_SUFFIXES = [
+  'm',
+  'M',
+  '7',
+  'maj7',
+  'm7',
+  'sus4',
+  'add9',
+  'dim',
+] as const;
 
 /**
  * Định dạng: [b|#]bậc(1–7)[hậu tố][/[b|#]bậc bass]
- * Ví dụ: "1", "6m", "5/7", "6m/5", "2m7", "57", "1maj7", "b7", "4m".
+ * Ví dụ: "1", "6m", "3M", "5/7", "6m/5", "2m7", "57", "1maj7", "b7", "4m".
  * Thứ tự alternation: maj7 / m7 phải đứng trước m / 7.
  */
-export const DEGREE_REGEX = /^(b|#)?[1-7](maj7|m7|sus4|add9|dim|m|7)?(\/(b|#)?[1-7])?$/;
+export const DEGREE_REGEX = /^(b|#)?[1-7](maj7|m7|sus4|add9|dim|m|M|7)?(\/(b|#)?[1-7])?$/;
 
 export const DegreeStringSchema = z.string().regex(DEGREE_REGEX, 'Chuỗi bậc không hợp lệ');
 export type DegreeString = z.infer<typeof DegreeStringSchema>;
