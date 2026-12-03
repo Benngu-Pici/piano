@@ -91,6 +91,7 @@ export const strings = {
     log: 'Nhật ký',
     device: 'Thiết bị',
     settings: 'Cài đặt',
+    lessons: 'Giáo trình piano',
     collapse: 'Thu gọn thanh bên',
     expand: 'Mở rộng thanh bên',
     menu: 'Menu',
@@ -825,6 +826,49 @@ export const strings = {
     saved: 'Đã lưu cài đặt',
     about: 'Giới thiệu',
     version: 'Phiên bản {version}',
+  },
+
+  lessons: {
+    title: 'Giáo trình piano',
+    intro:
+      'Khởi động có phím đen, gam thứ hòa âm, mẫu đệm thực chiến và tiểu phẩm tự soạn — xếp theo tuần lộ trình.',
+    chooseLesson: 'Chọn bài trong sách',
+    /** Nhãn trong danh sách chọn bài. */
+    optionLabel: 'Tuần {week} · {title}',
+    /** Dòng thông tin dưới tên bài, ví dụ "Tuần 3 · Sol trưởng · Mi thứ · 4/4 · ♩ = 66". */
+    meta: 'Tuần {week} · {key} · {time} · {beat} = {bpm}',
+    beatQuarter: '♩',
+    beatDottedQuarter: '♩.',
+    bpmLabel: 'Tempo (BPM)',
+    bpmValue: '{bpm} BPM',
+    listenLabel: 'Nghe mẫu',
+    handBoth: 'Hai tay',
+    handRight: 'Tay phải',
+    handLeft: 'Tay trái',
+    slow: 'Tập chậm',
+    slowActive: 'Chậm · {bpm} BPM',
+    play: 'Phát bản mẫu',
+    stop: 'Dừng phát',
+    audioError: 'Chưa phát được âm thanh. Hãy bấm Phát bản mẫu để thử lại.',
+    scoreHint:
+      'Khuông trên cho tay phải, khuông dưới cho tay trái. Các số trên hoặc dưới nốt là số ngón.',
+    scoreAria: 'Bản nhạc hai tay, ô {from} đến {to}',
+    print: 'In bài / lưu PDF',
+    theory: 'Nhạc lý trong bài',
+    steps: 'Cách tập',
+    check: 'Tự kiểm tra',
+    subdivision: {
+      1: 'Nốt đen',
+      2: 'Móc đơn',
+      3: 'Chùm ba móc đơn',
+    },
+    countHint: {
+      1: 'Đếm "1 2 3 4".',
+      2: 'Đếm "1 và 2 và 3 và 4 và".',
+      3: 'Đếm "1-2-3, 2-2-3, 3-2-3, 4-2-3".',
+    },
+    weekLesson: 'Bài của tuần {week}',
+    openLesson: 'Mở giáo trình',
   },
 
   errors: {

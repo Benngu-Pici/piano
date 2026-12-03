@@ -20,8 +20,15 @@ import {
  */
 
 const ALL_KEYS: KeyName[] = [...KEY_NAMES];
-const EASY_KEYS: KeyName[] = ['C', 'G', 'F', 'D'];
-const MID_KEYS: KeyName[] = ['C', 'G', 'F', 'D', 'Bb', 'A', 'Eb', 'E'];
+/**
+ * Tuần 1–2: 6 tone trưởng hay gặp trong nhạc pop/V-pop (C, G, F, D, B♭, A).
+ * Hợp âm thứ đi kèm là thứ song song của chúng (Am, Em, Dm, Bm, Gm, F♯m) → `minorRoots`.
+ */
+const COMMON_KEYS: KeyName[] = ['C', 'G', 'F', 'D', 'Bb', 'A'];
+const COMMON_MINOR_ROOTS: KeyName[] = ['A', 'E', 'D', 'B', 'G', 'F#'];
+/** Tuần 3: thêm E, E♭, A♭ (thứ song song C♯m, Cm, Fm). Tuần 4 trở đi: đủ 12 tone. */
+const WEEK3_KEYS: KeyName[] = [...COMMON_KEYS, 'E', 'Eb', 'Ab'];
+const WEEK3_MINOR_ROOTS: KeyName[] = [...COMMON_MINOR_ROOTS, 'Db', 'C', 'F'];
 const TRIADS: ChordQuality[] = ['major', 'minor'];
 const ALL_DEGREES = [1, 2, 3, 4, 5, 6, 7];
 
@@ -86,11 +93,14 @@ const quiz = (
   note: string,
   progressionIds: string[],
   answerMode: 'choice' | 'play' = 'choice',
+  keys?: KeyName[],
 ): PracticeBlock => ({
   activity: 'progressionQuiz',
   minutes,
   note,
-  config: { progressionIds, answerMode, randomKey: true },
+  config: keys
+    ? { progressionIds, answerMode, randomKey: true, keys }
+    : { progressionIds, answerMode, randomKey: true },
 });
 
 const melody = (
@@ -104,6 +114,31 @@ const melody = (
   note,
   config: keys ? { levels, randomKey: true, keys } : { levels, randomKey: true },
 });
+
+/** Nhắc trước tính năng "giai điệu có tiết tấu" (chưa có trong app). */
+const RHYTHM_SOON =
+  'Sắp có tiết tấu (móc đơn, chấm dôi): khi có, vỗ lại nhịp dài–ngắn trước rồi mới đàn.';
+
+/** Khối giai điệu từ tuần 3: kèm nhắc "có tiết tấu". */
+const melodyR = (
+  minutes: number,
+  note: string,
+  levels: MelodyLevelId[],
+  keys?: KeyName[],
+): PracticeBlock => melody(minutes, `${note} ${RHYTHM_SOON}`, levels, keys);
+
+/**
+ * Tai giọng thứ (tuần 3–5). Schema tone (`KeyName`) chưa có tone thứ và F2 mới hỏi giọng
+ * trưởng, nên tạm dùng bậc 6–7–1–2–3 của tone trưởng = 1–2–3–4–5 của giọng thứ song song.
+ */
+const earMinor = (minutes: number, keys?: KeyName[]): PracticeBlock =>
+  ear(
+    minutes,
+    'Tai giọng thứ (bản tạm): lấy bậc 6 làm "nhà" — 6–7–1–2–3 chính là 1–2–3–4–5 của giọng thứ song song (Am trong C). Khi app có chế độ giọng thứ: chọn tone thứ (Am, Em, Dm…) và trả lời theo bậc của giọng thứ.',
+    keys
+      ? { mode: 'note', degrees: [6, 7, 1, 2, 3], randomKey: true, keys }
+      : { mode: 'note', degrees: [6, 7, 1, 2, 3], randomKey: true },
+  );
 
 const rhythm = (minutes: number, note: string, patternId: string, bpm: number): PracticeBlock => ({
   activity: 'rhythm',
@@ -157,7 +192,7 @@ export const roadmap: readonly RoadmapWeek[] = [
       'Cảm được nốt "nhà" (chủ âm) sau mỗi câu kết.',
       'Nhận ra bậc 1, 3, 5 rồi thêm 2, 4 trong giọng trưởng.',
       'Hát số bậc rồi đàn lại câu 3 nốt liền bậc.',
-      'Bấm hợp âm trưởng/thứ thế gốc ở 12 tone.',
+      'Bấm hợp âm trưởng/thứ thế gốc ở 6 tone hay gặp (C, G, F, D, B♭, A) và thứ song song (Am, Em, Dm, Bm, Gm, F♯m).',
     ],
     milestones: [
       {
@@ -166,22 +201,27 @@ export const roadmap: readonly RoadmapWeek[] = [
       },
       { id: 'w1-ear-135', text: 'Nghe bậc 1–3–5: đúng ≥ 80% trong 20 câu' },
       { id: 'w1-melody-m1', text: 'Đàn lại giai điệu cấp m1: đúng ≥ 80%' },
-      { id: 'w1-drill-root', text: 'Chord Drill trưởng/thứ thế gốc 12 tone: đúng ≥ 90%' },
+      {
+        id: 'w1-drill-root',
+        text: 'Chord Drill trưởng/thứ thế gốc, 6 tone hay gặp + thứ song song: đúng ≥ 90%, phản xạ trung bình < 3 giây',
+      },
       { id: 'w1-checkpoint', text: 'Hoàn thành bài kiểm tra tuần 1 (mục tiêu ~60%)' },
     ],
     plan30: [
-      drill(5, 'Trưởng/thứ thế gốc, tone ít dấu.', {
-        keys: EASY_KEYS,
+      drill(5, 'Trưởng/thứ thế gốc: C G F D B♭ A và Am Em Dm Bm Gm F♯m. Mục tiêu < 3 giây.', {
+        keys: COMMON_KEYS,
+        minorRoots: COMMON_MINOR_ROOTS,
         qualities: TRIADS,
         inversions: [0],
-        targetMs: 2500,
+        targetMs: 3000,
       }),
       ear(10, 'Chỉ bậc 1, 3, 5 — hát nhẩm từ chủ âm lên trước khi trả lời.', {
         mode: 'note',
         degrees: [1, 3, 5],
         randomKey: true,
+        keys: COMMON_KEYS,
       }),
-      melody(10, 'Nghe → hát số bậc → đàn. Hát xong mới bấm.', ['m1'], EASY_KEYS),
+      melody(10, 'Nghe → hát số bậc → đàn. Hát xong mới bấm.', ['m1'], COMMON_KEYS),
       free(
         5,
         'Tìm tone bài quen',
@@ -192,19 +232,21 @@ export const roadmap: readonly RoadmapWeek[] = [
       free(
         5,
         'Gam và hợp âm theo vòng quãng 5',
-        'Khởi động: gam trưởng hai tay + hợp âm I theo vòng quãng 5 (C G D A E…).',
+        'Khởi động: gam trưởng hai tay + hợp âm I ở C → G → D → A, rồi F → B♭ (6 tone của tuần).',
       ),
       ear(10, 'Bậc 1, 3, 5 trước; đúng ≥ 80% thì thêm 2 và 4.', {
         mode: 'note',
         degrees: [1, 2, 3, 4, 5],
         randomKey: true,
+        keys: COMMON_KEYS,
       }),
-      melody(10, 'Câu 3 nốt liền bậc trong 1–5. Hát số bậc rồi mới đàn.', ['m1'], EASY_KEYS),
-      drill(5, 'Trưởng/thứ thế gốc 12 tone — nói to tên hợp âm khi bấm.', {
-        keys: ALL_KEYS,
+      melody(10, 'Câu 3 nốt liền bậc trong 1–5. Hát số bậc rồi mới đàn.', ['m1'], COMMON_KEYS),
+      drill(5, 'Trưởng/thứ thế gốc, 6 tone hay gặp + thứ song song — nói to tên hợp âm khi bấm.', {
+        keys: COMMON_KEYS,
+        minorRoots: COMMON_MINOR_ROOTS,
         qualities: TRIADS,
         inversions: [0],
-        targetMs: 2000,
+        targetMs: 3000,
       }),
       free(
         10,
@@ -217,8 +259,9 @@ export const roadmap: readonly RoadmapWeek[] = [
         mode: 'note',
         degrees: [1, 3, 5],
         randomKey: true,
+        keys: COMMON_KEYS,
       }),
-      melody(7, 'Đàn lại trên phím ảo, hát số bậc trước.', ['m1'], EASY_KEYS),
+      melody(7, 'Đàn lại trên phím ảo, hát số bậc trước.', ['m1'], COMMON_KEYS),
       activeListening(5, 'Nghe 1 bài quen, hát nhẩm nốt "nhà" ở cuối điệp khúc.'),
     ],
     planCheckpoint: weeklyCheckpoint('Kiểm tra tuần 1: đo điểm xuất phát, đừng lo nếu thấp.'),
@@ -233,7 +276,7 @@ export const roadmap: readonly RoadmapWeek[] = [
     goals: [
       'Nghe đủ 7 bậc giai điệu trong giọng trưởng.',
       'Đàn lại câu 4 nốt trong khoảng bậc 1–6.',
-      'Bấm trưởng/thứ ở cả 3 thế (gốc, đảo 1, đảo 2) trong 12 tone.',
+      'Bấm trưởng/thứ ở cả 3 thế (gốc, đảo 1, đảo 2) trong 6 tone hay gặp + thứ song song.',
       'Tìm tone 3 bài quen mỗi ngày.',
     ],
     milestones: [
@@ -241,39 +284,47 @@ export const roadmap: readonly RoadmapWeek[] = [
       { id: 'w2-melody-m2', text: 'Đàn lại giai điệu cấp m2: đúng ≥ 80%' },
       {
         id: 'w2-drill-inv',
-        text: 'Chord Drill trưởng/thứ 3 thế 12 tone: phản xạ trung bình < 2 giây',
+        text: 'Chord Drill trưởng/thứ 3 thế, 6 tone hay gặp + thứ song song: phản xạ trung bình < 2.5 giây',
       },
       { id: 'w2-find-tonic', text: 'Ghi tone của 10 bài quen vào Kho bài' },
       { id: 'w2-checkpoint', text: 'Bài kiểm tra tuần 2 đạt mục tiêu' },
     ],
     plan30: [
-      drill(5, 'Trưởng/thứ có đảo, tone ít dấu.', {
-        keys: MID_KEYS,
+      drill(5, 'Trưởng/thứ có đảo, 6 tone hay gặp + thứ song song. Mục tiêu < 2.5 giây.', {
+        keys: COMMON_KEYS,
+        minorRoots: COMMON_MINOR_ROOTS,
         qualities: TRIADS,
         inversions: [0, 1, 2],
-        targetMs: 2000,
+        targetMs: 2500,
       }),
-      ear(10, 'Đủ 7 bậc giai điệu.', { mode: 'note', degrees: ALL_DEGREES, randomKey: true }),
-      melody(10, 'Câu 4 nốt trong 1–6; trộn với m1 khi sai nhiều.', ['m1', 'm2'], MID_KEYS),
+      ear(10, 'Đủ 7 bậc giai điệu.', {
+        mode: 'note',
+        degrees: ALL_DEGREES,
+        randomKey: true,
+        keys: COMMON_KEYS,
+      }),
+      melody(10, 'Câu 4 nốt trong 1–6; trộn với m1 khi sai nhiều.', ['m1', 'm2'], COMMON_KEYS),
       free(5, 'Tìm tone bài quen', 'Bài thật (bước 1–2): tìm chủ âm và trưởng/thứ của 1 bài.'),
     ],
     plan40: [
       free(
         5,
         'Hợp âm 3 thế theo vòng quãng 5',
-        'Khởi động: hợp âm trưởng gốc → đảo 1 → đảo 2 theo vòng quãng 5.',
+        'Khởi động: hợp âm gốc → đảo 1 → đảo 2 ở C G D A F B♭, rồi thứ song song Am Em Bm F♯m Dm Gm.',
       ),
       ear(10, 'Đủ 7 bậc giai điệu; hát từ chủ âm lên hoặc xuống.', {
         mode: 'note',
         degrees: ALL_DEGREES,
         randomKey: true,
+        keys: COMMON_KEYS,
       }),
-      melody(10, 'Câu 4 nốt trong 1–6. Nghe → hát số bậc → đàn → so lại.', ['m2'], MID_KEYS),
-      drill(5, 'Trưởng/thứ trộn 3 thế, 12 tone.', {
-        keys: ALL_KEYS,
+      melody(10, 'Câu 4 nốt trong 1–6. Nghe → hát số bậc → đàn → so lại.', ['m2'], COMMON_KEYS),
+      drill(5, 'Trưởng/thứ trộn 3 thế, 6 tone hay gặp + thứ song song.', {
+        keys: COMMON_KEYS,
+        minorRoots: COMMON_MINOR_ROOTS,
         qualities: TRIADS,
         inversions: [0, 1, 2],
-        targetMs: 2000,
+        targetMs: 2500,
       }),
       free(
         10,
@@ -282,8 +333,13 @@ export const roadmap: readonly RoadmapWeek[] = [
       ),
     ],
     planNoInstrument: [
-      ear(8, 'Đủ 7 bậc giai điệu.', { mode: 'note', degrees: ALL_DEGREES, randomKey: true }),
-      melody(7, 'Phím ảo, cấp m2.', ['m2'], MID_KEYS),
+      ear(8, 'Đủ 7 bậc giai điệu.', {
+        mode: 'note',
+        degrees: ALL_DEGREES,
+        randomKey: true,
+        keys: COMMON_KEYS,
+      }),
+      melody(7, 'Phím ảo, cấp m2.', ['m2'], COMMON_KEYS),
       activeListening(5, 'Nghe 1 bài, đoán trưởng hay thứ bằng cách hát 1–3–5 / 6–1–3 trong đầu.'),
     ],
     planCheckpoint: weeklyCheckpoint('Kiểm tra tuần 2: so với tuần 1 để thấy tiến bộ.'),
@@ -302,22 +358,30 @@ export const roadmap: readonly RoadmapWeek[] = [
       'Phân biệt 4 vòng 1–5–6–4, 6–4–1–5, 1–6–4–5, 1–6–2–5.',
       'Đàn lại câu có nhảy quãng 3.',
       'Tay trái rải ballad đều ở 60–72 BPM.',
+      'Mở rộng tone: thêm E, E♭, A♭ (và C♯m, Cm, Fm) vào drill, tai và giai điệu.',
+      'Làm quen tai giọng thứ: lấy bậc 6 làm "nhà".',
     ],
     milestones: [
       { id: 'w3-ear-bass', text: 'Nghe bậc bass 1–7: đúng ≥ 70%' },
       { id: 'w3-quiz-basic', text: 'Đố vòng (4 vòng nền tảng): đúng ≥ 70%' },
       { id: 'w3-melody-m3', text: 'Đàn lại giai điệu cấp m3: đúng ≥ 75%' },
       { id: 'w3-song-6steps', text: 'Gỡ trọn 1 bài theo 6 bước (bài mẫu hoặc bài của bạn)' },
+      {
+        id: 'w3-drill-9',
+        text: 'Chord Drill trưởng/thứ có đảo, 9 tone (thêm E, E♭, A♭): đúng ≥ 85%, phản xạ < 2.5 giây',
+      },
       { id: 'w3-checkpoint', text: 'Bài kiểm tra tuần 3 đạt mục tiêu' },
     ],
     plan30: [
       rhythm(5, 'Ballad rải trên vòng 1–5–6–4.', 'ballad-rai', 60),
-      ear(10, 'Nốt bass: hát nốt thấp nhất rồi đi về chủ âm.', {
+      ear(6, 'Nốt bass: hát nốt thấp nhất rồi đi về chủ âm.', {
         mode: 'bass',
         degrees: ALL_DEGREES,
         randomKey: true,
+        keys: WEEK3_KEYS,
       }),
-      melody(10, 'Câu có nhảy quãng 3.', ['m2', 'm3']),
+      earMinor(4, WEEK3_KEYS),
+      melodyR(10, 'Câu có nhảy quãng 3.', ['m2', 'm3'], WEEK3_KEYS),
       songs(
         5,
         'Bài thật (bước 3): ghi bậc bass 4 ô nhịp đầu điệp khúc.',
@@ -327,13 +391,14 @@ export const roadmap: readonly RoadmapWeek[] = [
     ],
     plan40: [
       rhythm(5, 'Khởi động: ballad rải 60 → 72 BPM.', 'ballad-rai', 66),
-      quiz(10, 'Theo dõi đường bass để đoán vòng.', QUIZ_BASIC),
-      melody(10, 'Câu 4–5 nốt có nhảy quãng 3. Hát số bậc trước.', ['m3']),
-      drill(5, 'Trưởng/thứ có đảo — ôn thế yếu.', {
-        keys: ALL_KEYS,
+      quiz(10, 'Theo dõi đường bass để đoán vòng.', QUIZ_BASIC, 'choice', WEEK3_KEYS),
+      melodyR(10, 'Câu 4–5 nốt có nhảy quãng 3. Hát số bậc trước.', ['m3'], WEEK3_KEYS),
+      drill(5, 'Trưởng/thứ có đảo, thêm E, E♭, A♭ (và C♯m, Cm, Fm) — ôn thế yếu.', {
+        keys: WEEK3_KEYS,
+        minorRoots: WEEK3_MINOR_ROOTS,
         qualities: TRIADS,
         inversions: [0, 1, 2],
-        targetMs: 1500,
+        targetMs: 2500,
       }),
       songs(
         10,
@@ -343,9 +408,15 @@ export const roadmap: readonly RoadmapWeek[] = [
       ),
     ],
     planNoInstrument: [
-      ear(6, 'Nốt bass 1–7.', { mode: 'bass', degrees: ALL_DEGREES, randomKey: true }),
-      quiz(5, 'Đố 4 vòng nền tảng, chọn đáp án.', QUIZ_BASIC),
-      melody(5, 'Phím ảo, cấp m3.', ['m3']),
+      ear(3, 'Nốt bass 1–7.', {
+        mode: 'bass',
+        degrees: ALL_DEGREES,
+        randomKey: true,
+        keys: WEEK3_KEYS,
+      }),
+      earMinor(3, WEEK3_KEYS),
+      quiz(5, 'Đố 4 vòng nền tảng, chọn đáp án.', QUIZ_BASIC, 'choice', WEEK3_KEYS),
+      melodyR(5, 'Phím ảo, cấp m3.', ['m3'], WEEK3_KEYS),
       activeListening(4, 'Nghe 1 bài, hát theo bass điệp khúc trong đầu.'),
     ],
     planCheckpoint: weeklyCheckpoint('Kiểm tra tuần 3: phần đố vòng lần đầu tính điểm thật.'),
@@ -362,18 +433,24 @@ export const roadmap: readonly RoadmapWeek[] = [
       'Đàn lại câu có bậc 5, 6 thấp nằm dưới chủ âm.',
       'Đàn vòng bass chạy xuống với hợp âm đảo (G/B, Am/G, C/E).',
       'Điệu pop móc nhịp ở 80–96 BPM.',
+      'Đủ 12 tone: thêm D♭, B, F♯/G♭ (và B♭m, G♯m, D♯m).',
     ],
     milestones: [
       { id: 'w4-quiz-8', text: 'Đố vòng (8 vòng): đúng ≥ 70%' },
       { id: 'w4-ear-chord', text: 'Nghe hợp âm theo bậc (1, 4, 5, 6): đúng ≥ 70%' },
       { id: 'w4-melody-m4', text: 'Đàn lại giai điệu cấp m4: đúng ≥ 75%' },
       { id: 'w4-song-2', text: 'Gỡ thêm 2 bài theo 6 bước (lưu vòng hợp âm vào Kho bài)' },
+      {
+        id: 'w4-drill-12',
+        text: 'Chord Drill trưởng/thứ có đảo đủ 12 tone: đúng ≥ 85%, phản xạ trung bình < 2 giây',
+      },
       { id: 'w4-checkpoint', text: 'Bài kiểm tra tuần 4 đạt mục tiêu' },
     ],
     plan30: [
       rhythm(5, 'Pop móc nhịp trên 1–6–4–5.', 'pop-moc-nhip', 80),
-      quiz(10, '8 vòng phổ biến.', QUIZ_TOP10.slice(0, 8)),
-      melody(10, 'Câu xuống dưới chủ âm (5, 6 thấp).', ['m3', 'm4']),
+      quiz(6, '8 vòng phổ biến.', QUIZ_TOP10.slice(0, 8)),
+      earMinor(4),
+      melodyR(10, 'Câu xuống dưới chủ âm (5, 6 thấp).', ['m3', 'm4']),
       songs(5, 'Bài thật (bước 4): chuyển bậc bass thành hợp âm cho 1 đoạn.'),
     ],
     plan40: [
@@ -387,12 +464,12 @@ export const roadmap: readonly RoadmapWeek[] = [
         degrees: [1, 2, 3, 4, 5, 6],
         randomKey: true,
       }),
-      melody(10, 'Câu 5–6 nốt có 5, 6 thấp dưới chủ âm.', ['m4']),
-      drill(5, 'Trưởng/thứ + 7 có đảo.', {
+      melodyR(10, 'Câu 5–6 nốt có 5, 6 thấp dưới chủ âm.', ['m4']),
+      drill(5, 'Trưởng/thứ + 7 có đảo, đủ 12 tone — tone mới D♭, B, F♯ tập chậm trước.', {
         keys: ALL_KEYS,
         qualities: ['major', 'minor', '7'],
         inversions: [0, 1, 2],
-        targetMs: 1800,
+        targetMs: 2000,
       }),
       songs(
         10,
@@ -402,9 +479,10 @@ export const roadmap: readonly RoadmapWeek[] = [
       ),
     ],
     planNoInstrument: [
-      quiz(6, '8 vòng phổ biến, chọn đáp án.', QUIZ_TOP10.slice(0, 8)),
-      ear(5, 'Hợp âm theo bậc.', { mode: 'chord', degrees: [1, 4, 5, 6], randomKey: true }),
-      melody(5, 'Phím ảo, cấp m4.', ['m4']),
+      quiz(4, '8 vòng phổ biến, chọn đáp án.', QUIZ_TOP10.slice(0, 8)),
+      ear(4, 'Hợp âm theo bậc.', { mode: 'chord', degrees: [1, 4, 5, 6], randomKey: true }),
+      earMinor(3),
+      melodyR(5, 'Phím ảo, cấp m4.', ['m4']),
       activeListening(4, 'Nghe 1 bài, đoán vòng điệp khúc trong đầu.'),
     ],
     planCheckpoint: weeklyCheckpoint('Kiểm tra tuần 4.'),
@@ -426,24 +504,29 @@ export const roadmap: readonly RoadmapWeek[] = [
       { id: 'w5-quiz-10', text: 'Đố vòng (top 10): đúng ≥ 75%' },
       { id: 'w5-melody-m5', text: 'Đàn lại giai điệu cấp m5: đúng ≥ 75%' },
       { id: 'w5-drill-7', text: 'Chord Drill trưởng/thứ/7 có đảo: đúng ≥ 85%' },
+      {
+        id: 'w5-drill-12-fast',
+        text: 'Chord Drill trưởng/thứ 3 thế 12 tone: phản xạ trung bình < 2 giây ở mọi tone (kể cả D♭, B, F♯)',
+      },
       { id: 'w5-songs-3', text: 'Đã gỡ đủ 6 bước ít nhất 3 bài' },
       { id: 'w5-checkpoint', text: 'Bài kiểm tra tuần 5 đạt mục tiêu' },
     ],
     plan30: [
       rhythm(5, 'Slow rock 12/8 trên 1–6–4–5.', 'slow-rock-12-8', 54),
-      quiz(10, 'Top 10 vòng, tone ngẫu nhiên.', QUIZ_TOP10),
-      melody(10, 'Câu có nhảy tới quãng 5.', ['m4', 'm5']),
+      quiz(6, 'Top 10 vòng, tone ngẫu nhiên.', QUIZ_TOP10),
+      earMinor(4),
+      melodyR(10, 'Câu có nhảy tới quãng 5.', ['m4', 'm5']),
       songs(5, 'Bài thật (bước 6): đệm + hát ở 70% tốc độ.'),
     ],
     plan40: [
       rhythm(5, 'Khởi động: slow rock 12/8, nhấn đều 3 móc đơn mỗi phách.', 'slow-rock-12-8', 60),
       quiz(10, 'Top 10 vòng; khi sai, nghe lại chỉ phần bass.', QUIZ_TOP10),
-      melody(10, 'Câu 6 nốt có nhảy tới quãng 5; trộn cấp m3–m5.', ['m3', 'm4', 'm5']),
-      drill(5, 'Trưởng/thứ/7 có đảo, 12 tone.', {
+      melodyR(10, 'Câu 6 nốt có nhảy tới quãng 5; trộn cấp m3–m5.', ['m3', 'm4', 'm5']),
+      drill(5, 'Trưởng/thứ/7 có đảo, 12 tone — mục tiêu < 2 giây.', {
         keys: ALL_KEYS,
         qualities: ['major', 'minor', '7'],
         inversions: [0, 1, 2],
-        targetMs: 1500,
+        targetMs: 2000,
       }),
       songs(
         10,
@@ -454,8 +537,8 @@ export const roadmap: readonly RoadmapWeek[] = [
     ],
     planNoInstrument: [
       quiz(6, 'Top 10 vòng, chọn đáp án.', QUIZ_TOP10),
-      ear(5, 'Nốt bass 1–7.', { mode: 'bass', degrees: ALL_DEGREES, randomKey: true }),
-      melody(5, 'Phím ảo, cấp m5.', ['m5']),
+      earMinor(5),
+      melodyR(5, 'Phím ảo, cấp m5.', ['m5']),
       activeListening(4, 'Nghe 1 bài: trưởng hay thứ? Bass đi lên hay xuống?'),
     ],
     planCheckpoint: weeklyCheckpoint('Kiểm tra tuần 5: hết giai đoạn 2.'),
@@ -490,7 +573,7 @@ export const roadmap: readonly RoadmapWeek[] = [
         targetMs: 2000,
       }),
       quiz(10, 'Vòng có át phụ và hợp âm mượn.', QUIZ_COLOR),
-      melody(10, 'Câu giọng thứ.', ['m5', 'm6']),
+      melodyR(10, 'Câu giọng thứ.', ['m5', 'm6']),
       songs(5, 'Bài lạ (bước 4): tìm chỗ "lạ" trong điệp khúc — III7, I7 hay iv?'),
     ],
     plan40: [
@@ -500,7 +583,7 @@ export const roadmap: readonly RoadmapWeek[] = [
         'Khởi động: I → I7 → IV → iv → I qua 4 tone theo vòng quãng 5.',
       ),
       quiz(10, 'Trộn vòng nền tảng với vòng có III7, iv, I7, add9.', QUIZ_COLOR),
-      melody(10, 'Câu 6–8 nốt giọng thứ.', ['m6']),
+      melodyR(10, 'Câu 6–8 nốt giọng thứ.', ['m6']),
       drill(5, 'Hợp âm màu: 7, maj7, m7, sus4, add9.', {
         keys: ALL_KEYS,
         qualities: ['7', 'maj7', 'm7', 'sus4', 'add9'],
@@ -515,7 +598,7 @@ export const roadmap: readonly RoadmapWeek[] = [
     planNoInstrument: [
       quiz(6, 'Vòng màu sắc, chọn đáp án.', QUIZ_COLOR),
       ear(5, 'Hợp âm theo bậc 1–7.', { mode: 'chord', degrees: ALL_DEGREES, randomKey: true }),
-      melody(5, 'Phím ảo, cấp m6.', ['m6']),
+      melodyR(5, 'Phím ảo, cấp m6.', ['m6']),
       activeListening(4, 'Nghe 1 bài, đánh dấu chỗ hợp âm nghe "sáng" hoặc "buồn" bất ngờ.'),
     ],
     planCheckpoint: weeklyCheckpoint('Kiểm tra tuần 6: phần vòng có thêm vòng màu sắc.'),
@@ -548,7 +631,7 @@ export const roadmap: readonly RoadmapWeek[] = [
         targetMs: 1800,
       }),
       quiz(10, 'Vòng trộn, tone ngẫu nhiên.', QUIZ_ALL),
-      melody(10, 'Câu có nốt thăng/giáng lướt.', ['m6', 'm7']),
+      melodyR(10, 'Câu có nốt thăng/giáng lướt.', ['m6', 'm7']),
       songs(5, 'Setlist: thử nâng tone +1 ở điệp khúc cuối.'),
     ],
     plan40: [
@@ -558,7 +641,7 @@ export const roadmap: readonly RoadmapWeek[] = [
         'Khởi động: dạo đầu bằng 4 ô nhịp cuối điệp khúc, kết bằng IV–iv–I hoặc 2–5–1.',
       ),
       quiz(10, 'Vòng trộn; đàn lại vòng vừa nghe.', QUIZ_ALL, 'play'),
-      melody(10, 'Câu 6–8 nốt có nốt thăng/giáng lướt.', ['m7']),
+      melodyR(10, 'Câu 6–8 nốt có nốt thăng/giáng lướt.', ['m7']),
       drill(5, 'Hợp âm điểm yếu (app tự chọn từ lịch sử).', {
         keys: ALL_KEYS,
         qualities: ['major', 'minor', '7', 'maj7', 'm7', 'sus4', 'add9'],
@@ -574,7 +657,7 @@ export const roadmap: readonly RoadmapWeek[] = [
         degrees: ALL_DEGREES,
         randomKey: true,
       }),
-      melody(5, 'Phím ảo, cấp m7.', ['m7']),
+      melodyR(5, 'Phím ảo, cấp m7.', ['m7']),
       activeListening(4, 'Nghe 1 bài có chuyển tone: đoán chỗ chuyển và lên mấy nửa cung.'),
     ],
     planCheckpoint: weeklyCheckpoint('Kiểm tra tuần 7: hết giai đoạn 3.'),
@@ -608,13 +691,13 @@ export const roadmap: readonly RoadmapWeek[] = [
         targetMs: 1200,
       }),
       quiz(5, 'Đố nhanh để làm nóng tai.', QUIZ_ALL),
-      melody(5, 'Câu tự do.', ['m8']),
+      melodyR(5, 'Câu tự do.', ['m8']),
       songs(15, '"Bài lạ 15 phút": đủ 6 bước, bấm giờ.'),
     ],
     plan40: [
       free(5, 'Khởi động trước bài thi', 'Khởi động: vòng 1–5–6–4 theo vòng quãng 5, hai tay.'),
       quiz(5, 'Bài thi rút gọn: tai.', QUIZ_ALL),
-      melody(10, 'Câu tự do 8 nốt, trộn cấp m6–m8.', ['m6', 'm7', 'm8']),
+      melodyR(10, 'Câu tự do 8 nốt, trộn cấp m6–m8.', ['m6', 'm7', 'm8']),
       drill(5, 'Hợp âm điểm yếu.', {
         keys: ALL_KEYS,
         qualities: ['major', 'minor', '7', 'maj7', 'm7', 'sus4', 'add9'],
@@ -629,7 +712,7 @@ export const roadmap: readonly RoadmapWeek[] = [
     planNoInstrument: [
       quiz(6, 'Mọi vòng, chọn đáp án.', QUIZ_ALL),
       ear(5, 'Nốt bass 1–7.', { mode: 'bass', degrees: ALL_DEGREES, randomKey: true }),
-      melody(5, 'Phím ảo, cấp m8.', ['m8']),
+      melodyR(5, 'Phím ảo, cấp m8.', ['m8']),
       activeListening(4, 'Nghe 1 bài lạ: đoán chủ âm trong 30 giây, rồi vòng điệp khúc.'),
     ],
     planCheckpoint: weeklyCheckpoint('Kiểm tra tuần 8: diễn tập trước bài thi.'),
@@ -664,13 +747,13 @@ export const roadmap: readonly RoadmapWeek[] = [
         targetMs: 1000,
       }),
       quiz(5, 'Đố nhanh để làm nóng tai.', QUIZ_ALL),
-      melody(5, 'Câu tự do.', ['m8']),
+      melodyR(5, 'Câu tự do.', ['m8']),
       songs(15, '"Bài lạ 15 phút" hoặc diễn thử 2 bài trong setlist.'),
     ],
     plan40: [
       free(5, 'Khởi động trước bài thi', 'Khởi động: gam và vòng 1–5–6–4 ở tone bài đầu setlist.'),
       quiz(5, 'Bài thi rút gọn: tai.', QUIZ_ALL),
-      melody(10, 'Câu tự do 8 nốt.', ['m8']),
+      melodyR(10, 'Câu tự do 8 nốt.', ['m8']),
       drill(5, 'Hợp âm điểm yếu.', {
         keys: ALL_KEYS,
         qualities: ['major', 'minor', '7', 'maj7', 'm7', 'sus4', 'add9'],
@@ -685,7 +768,7 @@ export const roadmap: readonly RoadmapWeek[] = [
     planNoInstrument: [
       quiz(6, 'Mọi vòng, chọn đáp án.', QUIZ_ALL),
       ear(5, 'Hợp âm theo bậc 1–7.', { mode: 'chord', degrees: ALL_DEGREES, randomKey: true }),
-      melody(5, 'Phím ảo, cấp m8.', ['m8']),
+      melodyR(5, 'Phím ảo, cấp m8.', ['m8']),
       activeListening(4, 'Nghe 1 bài lạ: chủ âm, trưởng/thứ, vòng điệp khúc — tất cả trong đầu.'),
     ],
     planCheckpoint: [

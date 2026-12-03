@@ -1,7 +1,10 @@
 import { chordPitchClasses, parseChordSymbol, progressionInKey, transpose } from '@/engine';
 import {
   AccompPatternSchema,
+  BookLessonSchema,
   DEGREE_REGEX,
+  KEY_NAMES,
+  LESSON_HOLD,
   EXAM_DATE,
   MELODY_LEVEL_IDS,
   PracticeBlockSchema,
@@ -11,6 +14,11 @@ import {
   ROADMAP_START,
   RoadmapSchema,
   curriculumPhases,
+  lessonBook,
+  lessonCellsPerBar,
+  lessonEvents,
+  lessonForWeek,
+  lessonSequence,
   melodyLevels,
   patterns,
   progressions,
@@ -20,6 +28,8 @@ import {
   strings,
   t,
   validateContent,
+  type KeyName,
+  type PracticeBlock,
 } from './index';
 
 describe('content', () => {
@@ -97,7 +107,7 @@ describe('content', () => {
     expect(roadmap[8]?.startDate).toBe('2027-02-01');
     expect(ROADMAP_END).toBe('2027-02-06');
     const w1Drill = roadmap[0]?.plan40.find((b) => b.activity === 'chordDrill');
-    expect(w1Drill?.activity === 'chordDrill' && w1Drill.config?.keys.length).toBe(12);
+    expect(w1Drill?.activity === 'chordDrill' && w1Drill.config?.keys.length).toBe(6);
   });
 
   it('roadmap follows the 4-phase curriculum', () => {
@@ -272,5 +282,128 @@ describe('content', () => {
       i === 4 ? { ...w, checkpointTargets: { ...w.checkpointTargets, ear: 10 } } : w,
     );
     expect(RoadmapSchema.safeParse(broken).success).toBe(false);
+  });
+
+  it('roadmap phủ tone dần: 6 tone tuần 1–2, 9 tone tuần 3, đủ 12 từ tuần 4', () => {
+    const common = ['C', 'G', 'F', 'D', 'Bb', 'A'];
+    const week3 = [...common, 'E', 'Eb', 'Ab'];
+    const keysOf = (b: PracticeBlock): readonly KeyName[] => {
+      switch (b.activity) {
+        case 'chordDrill':
+          return [...(b.config?.keys ?? []), ...(b.config?.minorRoots ?? [])];
+        case 'earDegree':
+        case 'progressionQuiz':
+        case 'melodyEcho':
+          return b.config?.keys ?? KEY_NAMES;
+        default:
+          return [];
+      }
+    };
+    const plans = (i: number) => {
+      const w = roadmap[i]!;
+      return [...w.plan30, ...w.plan40, ...w.planNoInstrument].filter(
+        (b) => b.activity !== 'free' && b.activity !== 'songs' && b.activity !== 'rhythm',
+      );
+    };
+    for (const i of [0, 1]) {
+      for (const b of plans(i)) {
+        if (b.activity === 'chordDrill') {
+          expect(b.config?.keys).toEqual(common);
+          expect(b.config?.minorRoots).toEqual(['A', 'E', 'D', 'B', 'G', 'F#']);
+        } else {
+          expect(
+            keysOf(b).every((k) => common.includes(k)),
+            `w${i + 1} ${b.activity}`,
+          ).toBe(true);
+        }
+      }
+    }
+    const w1Drill = roadmap[0]!.plan40[3];
+    const w2Drill = roadmap[1]!.plan40[3];
+    expect(w1Drill?.activity === 'chordDrill' && w1Drill.config?.targetMs).toBe(3000);
+    expect(w1Drill?.activity === 'chordDrill' && w1Drill.config?.inversions).toEqual([0]);
+    expect(w2Drill?.activity === 'chordDrill' && w2Drill.config?.targetMs).toBe(2500);
+    for (const b of plans(2)) {
+      if (b.activity === 'chordDrill') expect(b.config?.keys).toEqual(week3);
+      else
+        expect(
+          keysOf(b).every((k) => week3.includes(k)),
+          `w3 ${b.activity}`,
+        ).toBe(true);
+    }
+    const w4Drill = roadmap[3]!.plan40[3];
+    expect(w4Drill?.activity === 'chordDrill' && w4Drill.config?.keys).toHaveLength(12);
+    // Mốc 12 tone < 2 giây nằm ở tuần 4–5, không còn ở tuần 1–2.
+    const ids = roadmap.map((w) => w.milestones.map((m) => m.id));
+    expect(ids[3]).toContain('w4-drill-12');
+    expect(ids[4]).toContain('w5-drill-12-fast');
+    // Tai giọng thứ tuần 3–5; giai điệu nhắc tiết tấu từ tuần 3.
+    for (const i of [2, 3, 4]) {
+      expect(
+        [...roadmap[i]!.plan30, ...roadmap[i]!.planNoInstrument].some(
+          (b) => b.activity === 'earDegree' && b.note?.includes('giọng thứ'),
+        ),
+      ).toBe(true);
+    }
+    for (const w of roadmap.slice(2)) {
+      for (const b of [...w.plan30, ...w.plan40]) {
+        if (b.activity === 'melodyEcho') expect(b.note).toContain('tiết tấu');
+      }
+    }
+  });
+
+  it('giáo trình: ~10 bài hợp lệ, có phím đen, nhịp móc đơn và 12/8', () => {
+    expect(lessonBook.length).toBeGreaterThanOrEqual(9);
+    for (const lesson of lessonBook) {
+      expect(BookLessonSchema.safeParse(lesson).success, lesson.id).toBe(true);
+      expect(lesson.right.length % lessonCellsPerBar(lesson)).toBe(0);
+    }
+    const ids = lessonBook.map((l) => l.id);
+    for (const id of [
+      'fifths-sharp',
+      'fifths-flat',
+      'harmonic-minor',
+      'ballad-g-em',
+      'bass-walkdown',
+      'pop-syncopation-f',
+      'slowrock-d',
+      'lantern',
+      'river',
+      'evening',
+    ]) {
+      expect(ids).toContain(id);
+    }
+    // Không còn bài nào chỉ toàn phím trắng.
+    const black = new Set([1, 3, 6, 8, 10]);
+    const hasBlack = (l: (typeof lessonBook)[number]) =>
+      lessonEvents(l).some((e) => e.notes.some((n) => black.has(n % 12)));
+    expect(lessonBook.filter((l) => l.id !== 'bass-walkdown').every(hasBlack)).toBe(true);
+    expect(lessonBook.find((l) => l.id === 'slowrock-d')?.timeSignature).toBe('12/8');
+    // Nốt dẫn ♯7 trong gam thứ hòa âm: G♯ (Am), D♯ (Em), C♯ (Dm).
+    const hm = lessonBook.find((l) => l.id === 'harmonic-minor')!;
+    const hmNotes = new Set(lessonEvents(hm).flatMap((e) => e.notes.map((n) => n % 12)));
+    for (const pc of [8, 3, 1]) expect(hmNotes.has(pc)).toBe(true);
+    // Tương thích trang hiện tại.
+    expect(lessonForWeek(9).id).toBe('evening');
+    expect(lessonSequence(lessonForWeek(6), 'left').slice(0, 4)).toEqual([
+      [48],
+      [48, 52, 55],
+      [],
+      [48, 52, 55],
+    ]);
+  });
+
+  it('lessonEvents gộp ô ngân thành trường độ; schema bắt lỗi ô ngân', () => {
+    const evening = lessonBook.find((l) => l.id === 'evening')!;
+    const first = lessonEvents(evening, 'right')[0];
+    expect(first).toEqual({ hand: 'right', start: 0, cells: 3, notes: [69] }); // A4 đen chấm dôi
+    const last = lessonEvents(evening, 'right').at(-1);
+    expect(last?.cells).toBe(8);
+    const base = { ...evening, right: [...evening.right], left: [...evening.left] };
+    expect(
+      BookLessonSchema.safeParse({ ...base, right: [LESSON_HOLD, ...base.right.slice(1)] }).success,
+    ).toBe(false);
+    expect(BookLessonSchema.safeParse({ ...base, left: base.left.slice(1) }).success).toBe(false);
+    expect(BookLessonSchema.safeParse({ ...base, timeSignature: '12/8' }).success).toBe(false);
   });
 });

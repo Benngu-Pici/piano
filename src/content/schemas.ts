@@ -102,6 +102,11 @@ export const ChordDrillConfigSchema = z.object({
   inversions: z.array(z.number().int().min(0).max(3)).min(1),
   /** Mục tiêu thời gian phản xạ (ms) để coi là "nhanh". */
   targetMs: z.number().int().positive().optional(),
+  /**
+   * Gốc riêng cho hợp âm thứ (vd thứ song song của `keys`: C → A, G → E…). Bỏ trống = dùng
+   * `keys` cho mọi loại hợp âm. Hợp âm trưởng/7/maj7… vẫn lấy gốc từ `keys`.
+   */
+  minorRoots: z.array(KeyNameSchema).min(1).optional(),
 });
 export type ChordDrillConfig = z.infer<typeof ChordDrillConfigSchema>;
 
@@ -110,6 +115,8 @@ export const EarDegreeConfigSchema = z.object({
   mode: z.enum(['note', 'bass', 'chord']),
   degrees: z.array(DegreeNumberSchema).min(2),
   randomKey: z.boolean(),
+  /** Tone được hỏi khi randomKey; bỏ trống = mọi tone. */
+  keys: z.array(KeyNameSchema).min(1).optional(),
 });
 export type EarDegreeConfig = z.infer<typeof EarDegreeConfigSchema>;
 
@@ -118,6 +125,8 @@ export const ProgressionQuizConfigSchema = z.object({
   /** choice = chọn đáp án, play = đàn lại trên MIDI. */
   answerMode: z.enum(['choice', 'play']),
   randomKey: z.boolean(),
+  /** Tone được hỏi khi randomKey; bỏ trống = mọi tone. */
+  keys: z.array(KeyNameSchema).min(1).optional(),
 });
 export type ProgressionQuizConfig = z.infer<typeof ProgressionQuizConfigSchema>;
 
@@ -479,3 +488,98 @@ export const SongSchema = z
     path: ['chordpro'],
   });
 export type Song = z.infer<typeof SongSchema>;
+
+/* ------------------------------------------------------------------ */
+/* Giáo trình piano (bài tập + tiểu phẩm tự soạn)                       */
+/* ------------------------------------------------------------------ */
+
+/** Ô "ngân tiếp" nốt/hợp âm của ô trước (dấu nối / chấm dôi / nốt dài hơn 1 ô). */
+export const LESSON_HOLD = '~' as const;
+
+const MidiNoteSchema = z.number().int().min(21).max(108);
+
+/**
+ * Một ô của bản nhạc giáo trình. Độ dài 1 ô = 1 phách / `subdivision`:
+ * số = 1 nốt MIDI, mảng = hợp âm (bấm cùng lúc), null = dấu lặng, `~` = ngân tiếp ô trước.
+ */
+export const LessonCellSchema = z.union([
+  MidiNoteSchema,
+  z.array(MidiNoteSchema).min(1),
+  z.null(),
+  z.literal(LESSON_HOLD),
+]);
+export type LessonCell = z.infer<typeof LessonCellSchema>;
+
+/** Số phách đếm trong 1 ô nhịp (12/8 = 4 phách chấm dôi). */
+export const LESSON_BEATS_PER_BAR = { '4/4': 4, '3/4': 3, '12/8': 4 } as const;
+
+/** LessonScore vẽ 8 ô mỗi dòng nhạc. */
+export const LESSON_CELLS_PER_SYSTEM = 8;
+
+const lessonCellsPerBar = (l: {
+  timeSignature: keyof typeof LESSON_BEATS_PER_BAR;
+  subdivision?: number;
+}) => LESSON_BEATS_PER_BAR[l.timeSignature] * (l.subdivision ?? 1);
+
+const holdsFollowSound = (cells: readonly LessonCell[]): boolean =>
+  cells.every((c, i) => {
+    if (c !== LESSON_HOLD) return true;
+    const prev = cells[i - 1];
+    return prev !== undefined && prev !== null;
+  });
+
+export const BookLessonSchema = z
+  .object({
+    id: IdSchema,
+    title: z.string().min(1),
+    /** Tuần lộ trình bắt đầu dùng bài (1–9). */
+    week: z.number().int().min(1).max(9),
+    /** Tempo theo phách: nốt đen (4/4, 3/4) hoặc nốt đen chấm dôi (12/8). */
+    bpm: z.number().int().min(30).max(200),
+    /** Tên giọng hiển thị, ví dụ "Sol trưởng · Mi thứ". */
+    keyLabel: z.string().min(1),
+    /** Hóa biểu: dương = số dấu thăng, âm = số dấu giáng (0 = không dấu / ghi dấu hóa bất thường). */
+    keySignature: z.number().int().min(-7).max(7),
+    timeSignature: z.enum(['4/4', '3/4', '12/8']),
+    /** Số ô mỗi phách: 1 = nốt đen, 2 = móc đơn, 3 = chùm ba (12/8). Mặc định 1. */
+    subdivision: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+    theory: z.string().min(1),
+    steps: z.array(z.string().min(1)).min(1),
+    check: z.string().min(1),
+    right: z.array(LessonCellSchema).min(1),
+    left: z.array(LessonCellSchema).min(1),
+    /** Số ngón theo từng ô (0 = không ghi). */
+    fingers: z
+      .object({
+        right: z.array(z.number().int().min(0).max(5)),
+        left: z.array(z.number().int().min(0).max(5)),
+      })
+      .optional(),
+  })
+  .refine((l) => l.right.length === l.left.length, {
+    message: 'right/left phải dài bằng nhau',
+    path: ['left'],
+  })
+  .refine((l) => l.right.length % lessonCellsPerBar(l) === 0, {
+    message: 'số ô phải là bội của số ô mỗi ô nhịp (nhịp × subdivision)',
+    path: ['right'],
+  })
+  .refine((l) => l.right.length % LESSON_CELLS_PER_SYSTEM === 0, {
+    message: 'số ô phải là bội của 8 (LessonScore vẽ 8 ô mỗi dòng)',
+    path: ['right'],
+  })
+  .refine((l) => l.timeSignature !== '12/8' || l.subdivision === 3, {
+    message: '12/8 cần subdivision 3',
+    path: ['subdivision'],
+  })
+  .refine((l) => holdsFollowSound(l.right) && holdsFollowSound(l.left), {
+    message: 'ô "~" phải đứng sau một nốt/hợp âm (hoặc "~" khác)',
+    path: ['right'],
+  })
+  .refine(
+    (l) =>
+      !l.fingers ||
+      (l.fingers.right.length === l.right.length && l.fingers.left.length === l.left.length),
+    { message: 'fingers phải có đúng số ô', path: ['fingers'] },
+  );
+export type BookLessonData = z.infer<typeof BookLessonSchema>;

@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { curriculumPhases, melodyLevels, songProtocol } from './curriculum';
+import { lessonBook } from './lessonBook';
 import { patterns } from './patterns';
 import { progressions } from './progressions';
 import { roadmap } from './roadmap';
 import {
   AccompPatternSchema,
+  BookLessonSchema,
   CurriculumPhaseSchema,
   MELODY_LEVEL_IDS,
   MelodyLevelSchema,
@@ -22,6 +24,19 @@ export { roadmap, ROADMAP_START, ROADMAP_END, EXAM_DATE } from './roadmap';
 export { melodyLevels, curriculumPhases, songProtocol } from './curriculum';
 export { patterns } from './patterns';
 export { songs } from './songs';
+export {
+  lessonBook,
+  lessonForWeek,
+  lessonNotes,
+  lessonSequence,
+  lessonEvents,
+  lessonSubdivision,
+  lessonCellsPerBar,
+  lessonBeatsPerCell,
+  type BookLesson,
+  type LessonEvent,
+  type LessonHand,
+} from './lessonBook';
 export { strings, t, type Strings, type TemplateVars } from './strings.vi';
 
 const uniqueIds = <T extends { id: string }>(label: string) =>
@@ -60,10 +75,12 @@ export function validateContent(): void {
   const parsedLevels = z.array(MelodyLevelSchema).parse(melodyLevels);
   const parsedPhases = z.array(CurriculumPhaseSchema).length(4).parse(curriculumPhases);
   const parsedProtocol = z.array(ProtocolStepSchema).length(6).parse(songProtocol);
+  const parsedLessons = z.array(BookLessonSchema).min(1).parse(lessonBook);
 
   uniqueIds('progressions').parse(parsedProgressions);
   uniqueIds('patterns').parse(parsedPatterns);
   uniqueIds('songs').parse(parsedSongs);
+  uniqueIds('lessonBook').parse(parsedLessons);
 
   const ids = {
     progression: new Set(parsedProgressions.map((p) => p.id)),
@@ -111,6 +128,13 @@ export function validateContent(): void {
       }
     }
   }
+
+  parsedLessons.forEach((lesson, i) => {
+    const prev = parsedLessons[i - 1];
+    if (prev && lesson.week < prev.week) {
+      errors.push(`lessonBook ${lesson.id}: tuần phải tăng dần theo thứ tự sách`);
+    }
+  });
 
   if (errors.length > 0) {
     throw new Error(`validateContent thất bại:\n${errors.join('\n')}`);
