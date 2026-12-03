@@ -25,3 +25,13 @@
 - Rủi ro: chưa test MIDI thật (cần người dùng cắm đàn — T-061).
 - JOB-003 (T-032): BUG-009..013 fixed (phím tắt bỏ qua phần tử tương tác, legend, piano không còn là tab stop, bỏ chữ hard-code, sidebar full height). Lần 1 agy thoát vì còn tác vụ nền → chạy lại prompt ngắn, cấm tiến trình nền → done. E2E cập nhật: 22/22 pass. 13/13 bug đã đóng.
 - Bài học agy: job dài nên dặn "không chạy dev server/tiến trình nền" ngay trong job file.
+
+## 2026-12-03 — S4 (F3 Đố vòng + F4 Kho bài xong)
+- D-006: Antigravity hết quota giữa JOB-004 → thu hồi ChordProView, thay bằng subagent ui-designer (skill ui-ux-pro-max).
+- music-engine: bộ hợp âm mở rộng (7(b9), m(maj7), 6/9…), phát hiện tone bài, nhãn bậc/La Mã; lỗi ChordPro tách cảnh báo/lỗi chặn.
+- feature-dev T-070, T-071: F3 Đố vòng (chọn đáp án hoặc đàn lại), F4 Kho bài (CRUD Dexie v2 + migration, ±1 tone, "tone của bạn", hiện bậc).
+- ui-designer T-033: trang /quiz, /songs, /songs/:id, ChordProView.
+- QA T-093: BUG-014..018 mở và đóng hết (bàn phím fallback tạm tắt ở trang bài, nhãn ô theo chế độ, hỏi trước khi bỏ nháp, badge lệch tone khớp ô chọn, cảnh báo vàng / lỗi đỏ).
+- verify: 410 unit test, build OK; Playwright 41/41.
+- Còn treo: T-061 test MIDI thật (chờ người dùng).
+- Tiếp: S5 — F5 metronome/điệu đệm, F6 nhật ký + lộ trình, trang Cài đặt, PWA.
