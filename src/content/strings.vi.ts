@@ -189,6 +189,39 @@ export const strings = {
     free: 'Tự do',
   },
 
+  status: {
+    correct: 'Đúng',
+    wrong: 'Chưa đúng',
+    hint: 'Gợi ý',
+    active: 'Đang bấm',
+  },
+
+  chord: {
+    targetLabel: 'Hợp âm mục tiêu',
+  },
+
+  piano: {
+    ariaLabel: 'Bàn phím piano ảo',
+    middleC: 'C giữa',
+    size61: '61 phím',
+    size76: '76 phím',
+    size88: '88 phím',
+    showNoteNames: 'Hiện tên nốt',
+    showDegrees: 'Hiện bậc',
+  },
+
+  a11y: {
+    closeModal: 'Đóng hộp thoại',
+    dismissToast: 'Đóng thông báo',
+  },
+
+  theme: {
+    dark: 'Tối',
+    light: 'Sáng',
+    switchToLight: 'Chuyển sang nền sáng',
+    switchToDark: 'Chuyển sang nền tối',
+  },
+
   shortcuts: {
     title: 'Phím tắt',
     space: 'Space: phát lại',
@@ -202,6 +235,15 @@ export const strings = {
     midiAnswer: 'Bạn cũng có thể trả lời bằng phím đàn MIDI',
     show: 'Hiện phím tắt',
     hide: 'Ẩn phím tắt',
+    /** aria-label cho vùng hiển thị phím tắt. */
+    regionLabel: 'Phím tắt thao tác',
+    /** Nhãn hành động (đi kèm `keys.*`), không chứa tên phím. */
+    replay: 'Phát lại',
+    degrees: 'Trả lời bậc',
+    /** `hint` ở trên đã có dạng "H: gợi ý" — đây là nhãn hành động thuần. */
+    hintAction: 'Gợi ý',
+    next: 'Câu tiếp',
+    stop: 'Dừng phiên',
     keys: {
       space: 'Space',
       enter: 'Enter',
@@ -440,6 +482,8 @@ export const strings = {
     midiSection: 'Đàn MIDI',
     audioSection: 'Âm thanh',
     status: 'Trạng thái',
+    statusIdle: 'Chưa kết nối',
+    error: 'Lỗi: {error}',
     statusConnected: 'Đã kết nối: {name}',
     statusNoDevice: 'Chưa thấy đàn MIDI nào',
     statusRequesting: 'Đang xin quyền truy cập MIDI…',
@@ -457,9 +501,20 @@ export const strings = {
     pedalDown: 'đang nhấn',
     pedalUp: 'thả',
     latency: 'Độ trễ xử lý: {ms} ms',
+    latencyAvg: 'trung bình gần đây: {ms} ms',
+    soundingNotes: 'Nốt đang kêu (tính pedal): {notes}',
     rangeCheck: 'Bấm phím thấp nhất và cao nhất để kiểm tra số phím',
     rangeDetected: 'Phím thấp nhất {low}, cao nhất {high}',
     testSound: 'Phát âm thử',
+    playThrough: 'Phát tiếng khi bấm',
+    enableAudio: 'Bật âm thanh',
+    volume: 'Âm lượng',
+    testChord: 'Phát hợp âm C',
+    cadenceMajor: 'Câu kết C trưởng',
+    cadenceMinor: 'Câu kết A thứ',
+    metronomeOn: 'Bật metronome {bpm} BPM',
+    metronomeOff: 'Tắt metronome',
+    beat: 'Phách: {beat}',
     soundLoading: 'Đang tải tiếng piano…',
     soundReady: 'Tiếng piano đã sẵn sàng',
     soundFallback: 'Không tải được tiếng piano, đang dùng âm thay thế',
