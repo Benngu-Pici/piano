@@ -14,6 +14,8 @@ import {
   type AttemptOutcome,
   type ScoreAccumulator,
 } from '../shared/score';
+import { degreeItem, keyItem } from '../shared/adaptive';
+import { createMasteryTracker, dbMasteryStore, type MasteryStore } from '../shared/mastery';
 import { ioEarAudio, type EarAudio } from './audio';
 import type {
   EarDegreeConfig,
@@ -29,6 +31,7 @@ import {
   isValidEarConfig,
   nextEarPrompt,
   type DegreeAnswer,
+  type EarPicker,
 } from './generator';
 
 export interface EarDegreeDeps extends EarDegreeOptions {
@@ -43,6 +46,9 @@ export interface EarDegreeDeps extends EarDegreeOptions {
   persistence?: FeaturePersistence | null;
   historySize?: number;
   makeId?: () => string;
+  /** Leitner mastery storage. `null` disables it. Default: Dexie when `persistence` is not
+   *  injected, else null (tests with a fake persistence do not touch IndexedDB). (T-103) */
+  mastery?: MasteryStore | null;
 }
 
 export interface EarDegreeController {
@@ -83,6 +89,7 @@ function configToJson(c: EarDegreeConfig): JsonObject {
     degrees: c.degrees ? [...c.degrees] : null,
     changeKeyEvery: c.changeKeyEvery ?? null,
     count: c.count ?? null,
+    adaptive: c.adaptive ?? false,
   };
 }
 
@@ -106,6 +113,15 @@ export function createEarDegreeController(
   const gapMs = deps.gapMs ?? DEFAULT_EAR_GAP_MS;
   const historySize = deps.historySize ?? 20;
   const makeId = deps.makeId ?? createId;
+  const mastery = createMasteryTracker(
+    ['degree', 'key'],
+    // default follows persistence: Dexie only when persistence is the default Dexie one
+    deps.mastery !== undefined
+      ? deps.mastery
+      : deps.persistence === undefined
+        ? dbMasteryStore
+        : null,
+  );
 
   const listeners = new Set<() => void>();
   let state: EarDegreeState = {
@@ -146,6 +162,27 @@ export function createEarDegreeController(
   let stopCadence: (() => void) | null = null;
   let timer: unknown = null;
   let unsubscribe: (() => void) | null = null;
+
+  /** Adaptive choosers when `config.adaptive` (T-103). */
+  const picker = (): EarPicker => {
+    if (state.config.adaptive !== true) return {};
+    const prev = state.prompt;
+    return {
+      degree: (degrees) => {
+        const item = mastery.pick(
+          degrees.map(degreeItem),
+          wallNow(),
+          rng,
+          prev ? degreeItem(prev.degree) : null,
+        );
+        return item === null ? null : (degrees.find((d) => degreeItem(d) === item) ?? null);
+      },
+      key: (keys) => {
+        const item = mastery.pick(keys.map(keyItem), wallNow(), rng);
+        return item === null ? null : (keys.find((k) => keyItem(k) === item) ?? null);
+      },
+    };
+  };
 
   const clearTimerSafe = () => {
     if (timer !== null) clearTimer(timer);
@@ -208,6 +245,9 @@ export function createEarDegreeController(
     acc = applyOutcome(acc, outcome);
     const at = wallNow();
     const ok = feedback.status === 'correct';
+    // one answer per question → it is the first try (T-103 Leitner, fire-and-forget)
+    mastery.record(degreeItem(prompt.degree), ok, at);
+    mastery.record(keyItem(prompt.key.tonic), ok, at);
     const sid = sessionId;
     const replayCount = replays;
     queue.run((p) =>
@@ -284,7 +324,7 @@ export function createEarDegreeController(
       finish();
       return;
     }
-    const p = nextEarPrompt(state.config, questionIndex, rng, state.prompt, makeId);
+    const p = nextEarPrompt(state.config, questionIndex, rng, state.prompt, makeId, picker());
     if (!p) {
       set({ invalidConfig: true });
       finish();
@@ -316,7 +356,8 @@ export function createEarDegreeController(
     void audio.ensureAudio().catch(() => undefined);
     questionIndex = 0;
     const sid = makeId();
-    const first = nextEarPrompt(state.config, 0, rng, null, makeId);
+    if (state.config.adaptive === true) mastery.load();
+    const first = nextEarPrompt(state.config, 0, rng, null, makeId, picker());
     if (!first) {
       set({ invalidConfig: true });
       return;
@@ -410,7 +451,7 @@ export function createEarDegreeController(
       unsubscribe?.();
       unsubscribe = null;
     },
-    whenIdle: () => queue.whenIdle(),
+    whenIdle: () => Promise.all([queue.whenIdle(), mastery.whenIdle()]).then(() => undefined),
   };
   return api;
 }

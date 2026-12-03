@@ -116,7 +116,11 @@ export function ChordDrillRaw() {
             </label>
           ))}
         </fieldset>
-        <fieldset disabled={running}>
+        {/* T-106: mic grading cannot check inversions → picker disabled (note text: TODO content key) */}
+        <fieldset
+          disabled={running || !drill.inversionCheck}
+          data-inversion-check={drill.inversionCheck}
+        >
           <legend>{strings.drill.inversions}</legend>
           {INVERSIONS.map((i) => (
             <label key={i}>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useSettings } from '@/store/settings';
 import type { ProgressionQuizApi, ProgressionQuizConfig } from './contract';
 import {
   createProgressionQuizController,
@@ -10,6 +11,8 @@ import {
  * Headless Đố vòng hòa âm. MIDI chords are captured and graded inside the controller (no React
  * state per note); the component re-renders on question / chord graded / playback chord / score
  * changes only. `config` changes (deep-compared) are applied via `setConfig`; `deps` is read once.
+ * `settings.inputSource` changes are forwarded (mic → chroma grading in play mode) unless
+ * `deps.getInputSource` is injected.
  */
 export function useProgressionQuiz(
   config: ProgressionQuizConfig,
@@ -20,6 +23,12 @@ export function useProgressionQuiz(
   const ctrl = ref.current;
 
   const state = useSyncExternalStore(ctrl.subscribe, ctrl.getState, ctrl.getState);
+
+  const followSettings = useRef(deps?.getInputSource === undefined).current;
+  const inputSource = useSettings((s) => s.inputSource);
+  useEffect(() => {
+    if (followSettings) ctrl.setInputSource(inputSource);
+  }, [ctrl, inputSource, followSettings]);
 
   const configKey = JSON.stringify(config);
   const lastKey = useRef(configKey);

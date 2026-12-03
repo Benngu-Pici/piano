@@ -1,12 +1,15 @@
 import {
   createChordCapture,
   midiBus,
+  subscribeMicChroma,
   type CapturedChord,
   type ChordCapture,
   type NoteBus,
 } from '@/io';
-import { matchesTarget } from '@/engine';
-import { getSettings } from '@/store/settings';
+import { chordPitchClasses, matchesTarget } from '@/engine';
+import { getSettings, type InputSource } from '@/store/settings';
+import { createChromaHold, type ChromaFrameLike } from '../shared/chromaHold';
+import { createMasteryTracker, dbMasteryStore, type MasteryStore } from '../shared/mastery';
 import type { JsonObject } from '@/db/db';
 import {
   createId,
@@ -25,12 +28,19 @@ import {
 import type {
   ChordDrillConfig,
   ChordDrillFeedback,
+  DrillGradingMode,
   ChordDrillHistoryItem,
   ChordDrillOptions,
   ChordDrillPrompt,
   ChordDrillState,
 } from './contract';
-import { drillCombos, nextPrompt } from './generator';
+import {
+  comboItem,
+  drillCombos,
+  type DrillCombo,
+  effectiveDrillConfig,
+  nextPrompt,
+} from './generator';
 import { failedFeedback, gradeChord, IDLE_FEEDBACK, isGradable } from './grading';
 
 /** Injectable dependencies (defaults = real app singletons). */
@@ -51,6 +61,17 @@ export interface ChordDrillDeps extends ChordDrillOptions {
   /** Max history entries (default 20). */
   historySize?: number;
   makeId?: () => string;
+  /** Input source (default settings.inputSource, read at creation and at start). (T-106) */
+  getInputSource?: () => InputSource;
+  /** Mic chroma frames (default io `subscribeMicChroma`). */
+  subscribeChroma?: (listener: (f: ChromaFrameLike) => void) => () => void;
+  /** matchChroma threshold (default settings.micChordThreshold, read at start). */
+  getMicChordThreshold?: () => number;
+  /** Hold time above the threshold (default 250 ms). */
+  micHoldMs?: number;
+  /** Leitner mastery storage. `null` disables it. Default: Dexie when `persistence` is not
+   *  injected, else null (tests with a fake persistence do not touch IndexedDB). (T-103) */
+  mastery?: MasteryStore | null;
 }
 
 export interface ChordDrillController {
@@ -63,6 +84,8 @@ export interface ChordDrillController {
   stop(): void;
   submit(notes: readonly number[]): void;
   setConfig(config: ChordDrillConfig): void;
+  /** Switches the input source (the hook forwards settings changes); re-attaches input. */
+  setInputSource(source: InputSource): void;
   /** Detaches input/timers; ends a running session. The controller can be started again. */
   dispose(): void;
   /** Resolves when pending DB writes settle. */
@@ -79,6 +102,7 @@ function configToJson(c: ChordDrillConfig): JsonObject {
     inversions: [...c.inversions],
     count: c.count ?? null,
     timeLimitMs: c.timeLimitMs ?? null,
+    adaptive: c.adaptive ?? false,
   };
 }
 
@@ -101,6 +125,20 @@ export function createChordDrillController(
   const autoAdvanceMs = deps.autoAdvanceMs ?? DEFAULT_AUTO_ADVANCE_MS;
   const historySize = deps.historySize ?? DEFAULT_HISTORY;
   const makeId = deps.makeId ?? createId;
+  const getInputSource = deps.getInputSource ?? (() => getSettings().inputSource);
+  const subscribeChroma = deps.subscribeChroma ?? subscribeMicChroma;
+  const getMicThreshold = deps.getMicChordThreshold ?? (() => getSettings().micChordThreshold);
+  const mastery = createMasteryTracker(
+    ['chord'],
+    // default follows persistence: Dexie only when persistence is the default Dexie one
+    deps.mastery !== undefined
+      ? deps.mastery
+      : deps.persistence === undefined
+        ? dbMasteryStore
+        : null,
+  );
+  const modeOf = (src: InputSource): DrillGradingMode => (src === 'mic' ? 'chroma' : 'notes');
+  const initialSource = getInputSource();
 
   const listeners = new Set<() => void>();
   let state: ChordDrillState = {
@@ -115,6 +153,9 @@ export function createChordDrillController(
     invalidConfig: drillCombos(initialConfig).length === 0,
     storageError: false,
     config: initialConfig,
+    inputSource: initialSource,
+    gradingMode: modeOf(initialSource),
+    inversionCheck: modeOf(initialSource) === 'notes',
   };
 
   const set = (patch: Partial<ChordDrillState>) => {
@@ -160,8 +201,30 @@ export function createChordDrillController(
     gradeNotes(chord.notes, Math.max(0, chord.lastAt - shownAt));
   };
 
+  /** Mic mode: chroma frames → correct once the target is held above the threshold. */
+  const attachChroma = () => {
+    const hold = createChromaHold({ threshold: getMicThreshold(), holdMs: deps.micHoldMs });
+    let pcsFor: string | null = null;
+    let pcs: number[] = [];
+    unsubscribe = subscribeChroma((f) => {
+      const p = state.prompt;
+      if (!p || resolved || state.status !== 'running') return;
+      if (pcsFor !== p.id) {
+        pcsFor = p.id;
+        pcs = chordPitchClasses(p.symbol);
+        hold.reset();
+      }
+      const reachedAt = hold.feed(f, pcs);
+      if (reachedAt !== null) gradeChroma(Math.max(0, reachedAt - shownAt));
+    });
+  };
+
   const attachInput = () => {
     detachInput();
+    if (state.gradingMode === 'chroma') {
+      attachChroma();
+      return;
+    }
     const c = createChordCapture({
       windowMs: getWindowMs(),
       // Default sustain mode 'bass': a pedalled LH bass below the new RH chord counts (BUG-001).
@@ -209,6 +272,29 @@ export function createChordDrillController(
   };
 
   /* ---------------- flow ---------------- */
+
+  /** Leitner update for the prompt's first try (T-103): once per prompt, fire-and-forget. */
+  let masteryDone = false;
+  const recordMastery = (prompt: ChordDrillPrompt, ok: boolean) => {
+    if (masteryDone) return;
+    masteryDone = true;
+    mastery.record(comboItem(prompt), ok, wallNow());
+  };
+
+  /** Picks the next prompt (effective config for the grading mode, adaptive when configured). */
+  const makePrompt = (prev: ChordDrillPrompt | null) => {
+    const config = effectiveDrillConfig(state.config, state.gradingMode);
+    const avoid = prev ? comboItem(prev) : null;
+    const pick =
+      state.config.adaptive === true
+        ? (pool: readonly DrillCombo[]) => {
+            const byItem = new Map(pool.map((c) => [comboItem(c), c]));
+            const item = mastery.pick([...byItem.keys()], wallNow(), rng, avoid);
+            return item === null ? null : (byItem.get(item) ?? null);
+          }
+        : undefined;
+    return nextPrompt(config, rng, prev, makeId, pick);
+  };
 
   /** Finishes the current prompt in the score (per question). */
   const scorePrompt = (outcome: AttemptOutcome) => {
@@ -274,6 +360,7 @@ export function createChordDrillController(
       const p = state.prompt;
       if (!p || resolved || state.status !== 'running') return;
       resolved = true;
+      recordMastery(p, false);
       const feedback = { ...failedFeedback('timeout'), wrongTries: promptWrongTries };
       const history = record(p, feedback);
       scorePrompt(unansweredOutcome('wrong'));
@@ -298,6 +385,7 @@ export function createChordDrillController(
 
   const showPrompt = (prompt: ChordDrillPrompt) => {
     resolved = false;
+    masteryDone = false;
     promptTries = 0;
     promptWrongTries = 0;
     shownAt = now();
@@ -313,7 +401,7 @@ export function createChordDrillController(
       finish();
       return;
     }
-    const p = nextPrompt(state.config, rng, state.prompt, makeId);
+    const p = makePrompt(state.prompt);
     if (!p) {
       set({ invalidConfig: true });
       finish();
@@ -352,6 +440,7 @@ export function createChordDrillController(
     const graded = gradeChord(p, notes, Math.round(reactionMs));
     const tryIndex = promptTries++;
     if (graded.status === 'wrong') promptWrongTries++;
+    recordMastery(p, graded.status === 'correct');
     const feedback: ChordDrillFeedback = {
       ...graded,
       tryIndex,
@@ -384,13 +473,55 @@ export function createChordDrillController(
     }
   };
 
+  /** Mic mode: the target chord was held above the threshold (no notes, inversion unchecked). */
+  const gradeChroma = (reactionMs: number) => {
+    const p = state.prompt;
+    if (state.status !== 'running' || !p || resolved) return;
+    const tryIndex = promptTries++;
+    recordMastery(p, true);
+    const feedback: ChordDrillFeedback = {
+      ...IDLE_FEEDBACK,
+      status: 'correct',
+      reason: 'ok',
+      reactionMs: Math.round(reactionMs),
+      tryIndex,
+      wrongTries: promptWrongTries,
+      scoredCorrect: promptWrongTries === 0,
+    };
+    resolved = true;
+    if (limitTimer !== null) clearTimer(limitTimer);
+    limitTimer = null;
+    const history = record(p, feedback);
+    scorePrompt(
+      feedback.scoredCorrect
+        ? { kind: 'correct', reactionMs: feedback.reactionMs }
+        : { kind: 'wrong', tries: 1 },
+    );
+    set({
+      feedback,
+      history,
+      score: summarize(acc),
+      streak: acc.streak,
+      progress: { ...state.progress, current: state.progress.current + 1 },
+    });
+    scheduleAdvance();
+  };
+
+  const setSource = (source: InputSource) => {
+    const gradingMode = modeOf(source);
+    set({ inputSource: source, gradingMode, inversionCheck: gradingMode === 'notes' });
+  };
+
   /* ---------------- actions ---------------- */
 
   const start = () => {
     if (state.status === 'running') finish();
     clearTimers();
     const sid = makeId();
-    const first = nextPrompt(state.config, rng, null, makeId);
+    const source = getInputSource();
+    if (source !== state.inputSource) setSource(source);
+    if (state.config.adaptive === true) mastery.load();
+    const first = makePrompt(null);
     if (!first) {
       set({ invalidConfig: true });
       return;
@@ -417,6 +548,7 @@ export function createChordDrillController(
     if (state.status !== 'running' || !p) return;
     if (!resolved) {
       resolved = true;
+      recordMastery(p, false);
       const feedback = { ...failedFeedback('skipped'), wrongTries: promptWrongTries };
       const history = record(p, feedback);
       scorePrompt(unansweredOutcome('skipped'));
@@ -461,11 +593,16 @@ export function createChordDrillController(
         progress: { ...state.progress, total: config.count ?? null },
       });
     },
+    setInputSource(source) {
+      if (source === state.inputSource) return;
+      setSource(source);
+      if (state.status === 'running') attachInput();
+    },
     dispose() {
       if (state.status === 'running') finish();
       clearTimers();
       detachInput();
     },
-    whenIdle: () => queue.whenIdle(),
+    whenIdle: () => Promise.all([queue.whenIdle(), mastery.whenIdle()]).then(() => undefined),
   };
 }

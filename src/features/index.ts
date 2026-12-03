@@ -30,3 +30,36 @@ export type { SongsRawProps } from './songs/SongsRaw';
 export { SongViewRaw } from './songs/SongViewRaw';
 export type { SongViewRawProps } from './songs/SongViewRaw';
 export { labelModeName as songLabelModeName, songText } from './songs/messages';
+
+// T-106 nguồn vào (MIDI / micro / bàn phím / chạm)
+export * from './inputSource/contract';
+export { useInputSource } from './inputSource/useInputSource';
+
+// T-103 thích ứng + ôn điểm yếu
+export {
+  applyAnswer,
+  chordItem,
+  degreeItem,
+  itemKind,
+  itemWeight,
+  keyItem,
+  levelDecision,
+  melodyItem,
+  pickWeighted,
+  progItem,
+  LEITNER_INTERVAL_DAYS,
+  LEVEL_DOWN_ACCURACY,
+  LEVEL_UP_ACCURACY,
+  type LevelDecision,
+  type PickOptions,
+  type WeightedItem,
+} from './shared/adaptive';
+export {
+  createMasteryTracker,
+  dbMasteryStore,
+  loadMastery,
+  recordMastery,
+  type MasteryStore,
+  type MasteryTracker,
+} from './shared/mastery';
+export { MIC_CHORD_HOLD_MS, createChromaHold, type ChromaHold } from './shared/chromaHold';

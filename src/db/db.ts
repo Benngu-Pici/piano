@@ -20,6 +20,10 @@ import type { Activity } from '@/content';
  *   `transpose` from the old `userKey` (0 when none) and sets `labelMode: 'name'`.
  * - `songPrefs` (pk `songId`) — per-song view prefs ({@link SongPrefRow}) for the read-only
  *   SAMPLE songs shipped in `@/content` (user songs keep their prefs on their own row).
+ *
+ * v3 (T-103, thích ứng + ôn điểm yếu):
+ * - `mastery` (pk `item`, indexed by `kind`, `due`) — Leitner box per practice item
+ *   ({@link MasteryRow}). New table only: existing rows are untouched (no upgrade needed).
  */
 
 /** Feature that produced a row (same ids as roadmap activities). */
@@ -122,6 +126,28 @@ export interface SongPrefRow {
   updatedAt: number;
 }
 
+/** Kind of a mastery item = prefix of its key (`chord:C:major:0`, `degree:5`, …). */
+export type MasteryKind = 'chord' | 'degree' | 'prog' | 'melody' | 'key';
+
+/** Leitner box 1 (weakest) … 5 (known). */
+export type LeitnerBox = 1 | 2 | 3 | 4 | 5;
+
+/** Spaced-repetition state of one practice item (`mastery` table, v3). */
+export interface MasteryRow {
+  /** Item key, e.g. 'chord:Eb:m7:1', 'degree:4', 'prog:pop-1564', 'melody:s1-3', 'key:Bb'. */
+  item: string;
+  kind: MasteryKind;
+  box: LeitnerBox;
+  /** Next review time (ms since epoch); due when `due <= now`. */
+  due: number;
+  /** Last answer (ms since epoch). */
+  lastAt: number;
+  /** Answers recorded (first try per question). */
+  seen: number;
+  correct: number;
+  wrong: number;
+}
+
 export type PianoEarDB = Dexie & {
   attempts: EntityTable<AttemptRow, 'id'>;
   sessions: EntityTable<SessionRow, 'id'>;
@@ -129,6 +155,7 @@ export type PianoEarDB = Dexie & {
   settings: EntityTable<SettingRow, 'key'>;
   songs: EntityTable<SongRow, 'id'>;
   songPrefs: EntityTable<SongPrefRow, 'songId'>;
+  mastery: EntityTable<MasteryRow, 'item'>;
 };
 
 export const DB_NAME = 'pianoear';
@@ -155,6 +182,7 @@ export function createDb(name: string = DB_NAME): PianoEarDB {
           delete row.userKey;
         }),
     );
+  d.version(3).stores({ mastery: 'item, kind, due' });
   return d;
 }
 

@@ -86,6 +86,14 @@ export function isValidEarConfig(c: EarDegreeConfig): boolean {
   return c.keys.length > 0 && (c.degrees === undefined || c.degrees.length > 0);
 }
 
+/** Adaptive choosers (T-103); each returns null to fall back to the uniform draw. */
+export interface EarPicker {
+  /** Degree among `degrees` (already without the previous one when possible). */
+  degree?: (degrees: readonly DegreeNumber[]) => DegreeNumber | null;
+  /** Key among `keys` (already without the previous key when possible). */
+  key?: (keys: readonly KeyName[]) => KeyName | null;
+}
+
 let counter = 0;
 const defaultId = () => `e${Date.now().toString(36)}-${(counter++).toString(36)}`;
 
@@ -100,17 +108,29 @@ export function nextEarPrompt(
   rng: () => number = Math.random,
   prev: Pick<EarDegreePrompt, 'key' | 'degree'> | null = null,
   makeId: () => string = defaultId,
+  picker: EarPicker = {},
 ): EarDegreePrompt | null {
   if (!isValidEarConfig(config)) return null;
   const every = Math.max(1, Math.floor(config.changeKeyEvery ?? 1));
   const pool = config.keys.map((k) => ({ tonic: k, mode: config.mode }) satisfies Key);
-  const key =
-    prev && index % every !== 0
-      ? prev.key
+  const keepKey = prev !== null && index % every !== 0;
+  let picked: KeyName | null = null;
+  if (!keepKey && picker.key) {
+    const keyNames = [...new Set(config.keys)];
+    const fresh = prev
+      ? keyNames.filter((k) => pitchClass(k) !== pitchClass(prev.key.tonic))
+      : keyNames;
+    picked = picker.key(fresh.length > 0 ? fresh : keyNames);
+  }
+  const key: Key = keepKey
+    ? prev.key
+    : picked !== null
+      ? { tonic: picked, mode: config.mode }
       : randomKey(pool, rng, prev ? { exclude: prev.key } : {});
   const degrees = [...new Set(config.degrees ?? ALL_DEGREES)];
   const others = prev ? degrees.filter((d) => d !== prev.degree) : degrees;
-  const degree = pick(others.length > 0 ? others : degrees, rng) ?? 1;
+  const candidates = others.length > 0 ? others : degrees;
+  const degree = picker.degree?.(candidates) ?? pick(candidates, rng) ?? 1;
   const { targetMidi, targetLabel } = buildTarget(key, degree, config.level, rangeOf(config), rng);
   return {
     id: makeId(),

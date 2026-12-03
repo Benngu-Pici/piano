@@ -11,9 +11,10 @@
  */
 import type { ChordQuality, KeyName } from '@/content';
 import type { MatchReason } from '@/engine';
+import type { InputSource } from '@/store/settings';
 import type { ScoreSummary } from '../shared/score';
 
-export type { ChordQuality, KeyName, ScoreSummary };
+export type { ChordQuality, InputSource, KeyName, ScoreSummary };
 
 /** 0 = root position, 1..3 = inversion. */
 export type DrillInversion = 0 | 1 | 2 | 3;
@@ -36,7 +37,22 @@ export interface ChordDrillConfig {
   /** Per-prompt time limit (ms). On expiry the prompt is wrong (`reason: 'timeout'`) and the
    *  drill moves on. Undefined = no limit. */
   timeLimitMs?: number;
+  /**
+   * T-103: pick chords by Leitner mastery (weak / due chords more often, never the same chord
+   * twice in a row) instead of uniformly. Undefined = false; the "Buổi tập hôm nay" flow sets it
+   * to true. Mastery (`chord:<key>:<quality>:<inv>`) is recorded after every prompt either way.
+   */
+  adaptive?: boolean;
 }
+
+/**
+ * How answers are graded (T-106):
+ * - `notes`  NoteEvents (MIDI / computer keyboard / on-screen keys), inversion checked
+ * - `chroma` microphone chroma: correct when matchChroma ≥ settings.micChordThreshold for
+ *            ≥ 250 ms; inversions are NOT checked (prompts are root position only) and there are no
+ *            wrong tries from the mic (only correct / timeout / skip)
+ */
+export type DrillGradingMode = 'notes' | 'chroma';
 
 /** One question: "play this chord". */
 export interface ChordDrillPrompt {
@@ -131,6 +147,15 @@ export interface ChordDrillState {
   /** Set when saving to IndexedDB failed (show strings.errors.storageFailed). */
   storageError: boolean;
   config: ChordDrillConfig;
+  /** Input source in use (settings.inputSource). (T-106) */
+  inputSource: InputSource;
+  /** 'chroma' when inputSource = 'mic'. (T-106) */
+  gradingMode: DrillGradingMode;
+  /**
+   * False in mic mode: the inversion is not graded and prompts are root position only — the page
+   * should show a note (and may hide the inversion picker). (T-106)
+   */
+  inversionCheck: boolean;
 }
 
 /** Hook return value: state + actions. */

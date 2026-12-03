@@ -126,12 +126,14 @@ export function nextQuizPrompt(
   prev: Pick<ProgressionQuizPrompt, 'key' | 'progressionId'> | null = null,
   makeId: () => string = defaultId,
   library: readonly Progression[] = progressions,
+  /** Adaptive chooser among candidate progressions (T-103); null/undefined = uniform. */
+  pickProgression?: (candidates: readonly Progression[]) => Progression | null,
 ): ProgressionQuizPrompt | null {
   if (!isValidQuizConfig(config, library)) return null;
   const pool = quizPool(config, library);
   const fresh = prev ? pool.filter((p) => p.id !== prev.progressionId) : pool;
   const choices = fresh.length > 0 ? fresh : pool;
-  const progression = choices[pickIndex(choices.length, rng)];
+  const progression = pickProgression?.(choices) ?? choices[pickIndex(choices.length, rng)];
   if (!progression) return null;
   const keyPool = config.keys.map((k) => ({ tonic: k, mode: 'major' }) satisfies Key);
   const key = randomKey(keyPool, rng, prev ? { exclude: prev.key } : {});

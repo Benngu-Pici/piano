@@ -1,12 +1,16 @@
 import {
   createChordCapture,
   midiBus,
+  subscribeMicChroma,
   type CapturedChord,
   type ChordCapture,
   type NoteBus,
 } from '@/io';
-import { keyToString, prettyChord } from '@/engine';
-import { getSettings } from '@/store/settings';
+import { chordPitchClasses, keyToString, prettyChord } from '@/engine';
+import { getSettings, type InputSource } from '@/store/settings';
+import { progItem } from '../shared/adaptive';
+import { createChromaHold, type ChromaFrameLike } from '../shared/chromaHold';
+import { createMasteryTracker, dbMasteryStore, type MasteryStore } from '../shared/mastery';
 import type { JsonObject } from '@/db/db';
 import {
   createId,
@@ -23,6 +27,8 @@ import {
   type ScoreAccumulator,
 } from '../shared/score';
 import { ioQuizAudio, type QuizAudio } from './audio';
+import { upperSymbol } from './voicing';
+import type { Progression } from '@/content';
 import type {
   PlayProgress,
   ProgressionQuizConfig,
@@ -56,6 +62,17 @@ export interface ProgressionQuizDeps {
   persistence?: FeaturePersistence | null;
   historySize?: number;
   makeId?: () => string;
+  /** Input source (default settings.inputSource, read at creation and at start). (T-106) */
+  getInputSource?: () => InputSource;
+  /** Mic chroma frames (default io `subscribeMicChroma`). */
+  subscribeChroma?: (listener: (f: ChromaFrameLike) => void) => () => void;
+  /** matchChroma threshold (default settings.micChordThreshold, read at start). */
+  getMicChordThreshold?: () => number;
+  /** Hold time above the threshold (default 250 ms). */
+  micHoldMs?: number;
+  /** Leitner mastery storage. `null` disables it. Default: Dexie when `persistence` is not
+   *  injected, else null (tests with a fake persistence do not touch IndexedDB). (T-103) */
+  mastery?: MasteryStore | null;
 }
 
 export interface ProgressionQuizController {
@@ -70,6 +87,8 @@ export interface ProgressionQuizController {
   reveal(): void;
   stop(): void;
   setConfig(config: ProgressionQuizConfig): void;
+  /** Switches the input source (the hook forwards settings changes); re-attaches input. */
+  setInputSource(source: InputSource): void;
   /** Detaches input/audio; ends a running session. */
   dispose(): void;
   /** Resolves when pending DB writes settle. */
@@ -96,6 +115,7 @@ function configToJson(c: ProgressionQuizConfig): JsonObject {
     choicesCount: c.choicesCount,
     count: c.count ?? null,
     playBass: c.playBass,
+    adaptive: c.adaptive ?? false,
   };
 }
 
@@ -126,6 +146,19 @@ export function createProgressionQuizController(
   const getWindowMs = deps.getWindowMs ?? (() => getSettings().captureWindowMs);
   const historySize = deps.historySize ?? 20;
   const makeId = deps.makeId ?? createId;
+  const getInputSource = deps.getInputSource ?? (() => getSettings().inputSource);
+  const subscribeChroma = deps.subscribeChroma ?? subscribeMicChroma;
+  const getMicThreshold = deps.getMicChordThreshold ?? (() => getSettings().micChordThreshold);
+  const mastery = createMasteryTracker(
+    ['prog'],
+    // default follows persistence: Dexie only when persistence is the default Dexie one
+    deps.mastery !== undefined
+      ? deps.mastery
+      : deps.persistence === undefined
+        ? dbMasteryStore
+        : null,
+  );
+  const initialSource = getInputSource();
 
   const listeners = new Set<() => void>();
   let state: ProgressionQuizState = {
@@ -143,6 +176,8 @@ export function createProgressionQuizController(
     invalidConfig: !isValidQuizConfig(initialConfig),
     storageError: false,
     config: initialConfig,
+    inputSource: initialSource,
+    chromaPlay: initialSource === 'mic' && initialConfig.answerMode === 'play',
   };
   const set = (patch: Partial<ProgressionQuizState>) => {
     state = { ...state, ...patch };
@@ -211,8 +246,33 @@ export function createProgressionQuizController(
     gradeChord(chord.notes, chord.lastAt);
   };
 
+  /** Mic + play mode: chord i is accepted once its chroma is held above the threshold. */
+  const attachChroma = () => {
+    const hold = createChromaHold({ threshold: getMicThreshold(), holdMs: deps.micHoldMs });
+    let pcsFor = '';
+    let pcs: number[] = [];
+    unsubscribe = subscribeChroma((f) => {
+      if (state.config.answerMode !== 'play') return;
+      const symbol = expectedSymbol();
+      const p = state.prompt;
+      if (!symbol || !p || state.status !== 'running') return;
+      const target = `${p.id}:${state.playProgress?.current ?? 0}`;
+      if (pcsFor !== target) {
+        pcsFor = target;
+        pcs = chordPitchClasses(upperSymbol(symbol));
+        hold.reset();
+      }
+      const reachedAt = hold.feed(f, pcs);
+      if (reachedAt !== null) applyChordTry(true, [], reachedAt);
+    });
+  };
+
   const attachInput = () => {
     detachInput();
+    if (state.inputSource === 'mic') {
+      attachChroma();
+      return;
+    }
     const c = createChordCapture({ windowMs: getWindowMs(), onChord, now, setTimer, clearTimer });
     capture = c;
     unsubscribe = bus.subscribe((e) => {
@@ -251,6 +311,7 @@ export function createProgressionQuizController(
     acc = applyOutcome(acc, outcome);
     const at = wallNow();
     const ok = feedback.status === 'correct';
+    mastery.record(progItem(prompt.progressionId), ok, at);
     const chosen = feedback.chosenIndex === null ? null : prompt.options[feedback.chosenIndex];
     const sid = sessionId;
     const detail: JsonObject = {
@@ -324,7 +385,16 @@ export function createProgressionQuizController(
     const symbol = p.chords[pp.current];
     if (symbol === undefined) return;
     const played = [...new Set(notes)].sort((a, b) => a - b);
-    const ok = isCorrectPlayedChord(played, symbol);
+    applyChordTry(isCorrectPlayedChord(played, symbol), played, at);
+  };
+
+  /** Play mode: one chord try (from notes or mic chroma) on the expected chord. */
+  const applyChordTry = (ok: boolean, played: number[], at: number) => {
+    const p = state.prompt;
+    const pp = state.playProgress;
+    if (state.status !== 'running' || !p || !pp || state.phase !== 'answering') return;
+    const symbol = p.chords[pp.current];
+    if (symbol === undefined) return;
     chordTries.push({ index: pp.current, ok, played });
     const lastTry = { index: pp.current, ok, played, expectedDisplay: prettyChord(symbol) };
     if (!ok) {
@@ -385,6 +455,31 @@ export function createProgressionQuizController(
 
   /* ---------------- flow ---------------- */
 
+  const setSource = (source: InputSource) => {
+    set({
+      inputSource: source,
+      chromaPlay: source === 'mic' && state.config.answerMode === 'play',
+    });
+  };
+
+  /** Next prompt, picking the progression by mastery when `config.adaptive` (T-103). */
+  const makePrompt = (prev: ProgressionQuizPrompt | null) => {
+    const avoid = prev ? progItem(prev.progressionId) : null;
+    const pick =
+      state.config.adaptive === true
+        ? (candidates: readonly Progression[]) => {
+            const item = mastery.pick(
+              candidates.map((c) => progItem(c.id)),
+              wallNow(),
+              rng,
+              avoid,
+            );
+            return candidates.find((c) => progItem(c.id) === item) ?? null;
+          }
+        : undefined;
+    return nextQuizPrompt(state.config, rng, prev, makeId, undefined, pick);
+  };
+
   const showQuestion = (prompt: ProgressionQuizPrompt) => {
     replays = 0;
     bassReplays = 0;
@@ -428,7 +523,7 @@ export function createProgressionQuizController(
       finish();
       return;
     }
-    const p = nextQuizPrompt(state.config, rng, state.prompt, makeId);
+    const p = makePrompt(state.prompt);
     if (!p) {
       set({ invalidConfig: true });
       finish();
@@ -441,7 +536,10 @@ export function createProgressionQuizController(
     if (state.status === 'running') finish();
     void audio.ensureAudio().catch(() => undefined);
     const sid = makeId();
-    const first = nextQuizPrompt(state.config, rng, null, makeId);
+    const source = getInputSource();
+    if (source !== state.inputSource) setSource(source);
+    if (state.config.adaptive === true) mastery.load();
+    const first = makePrompt(null);
     if (!first) {
       set({ invalidConfig: true });
       return;
@@ -523,13 +621,19 @@ export function createProgressionQuizController(
         config,
         invalidConfig: !isValidQuizConfig(config),
         progress: { ...state.progress, total: config.count ?? null },
+        chromaPlay: state.inputSource === 'mic' && config.answerMode === 'play',
       });
+    },
+    setInputSource(source) {
+      if (source === state.inputSource) return;
+      setSource(source);
+      if (state.status === 'running') attachInput();
     },
     dispose() {
       if (state.status === 'running') finish();
       cancelPlayback();
       detachInput();
     },
-    whenIdle: () => queue.whenIdle(),
+    whenIdle: () => Promise.all([queue.whenIdle(), mastery.whenIdle()]).then(() => undefined),
   };
 }

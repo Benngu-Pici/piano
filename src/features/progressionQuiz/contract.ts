@@ -10,9 +10,10 @@
  */
 import type { KeyName } from '@/content';
 import type { Key } from '@/engine';
+import type { InputSource } from '@/store/settings';
 import type { ScoreSummary } from '../shared/score';
 
-export type { Key, KeyName, ScoreSummary };
+export type { InputSource, Key, KeyName, ScoreSummary };
 
 /** `choice` = pick the progression; `play` = play its chords back on MIDI (any inversion). */
 export type QuizAnswerMode = 'choice' | 'play';
@@ -36,6 +37,12 @@ export interface ProgressionQuizConfig {
   count?: number;
   /** Add a bass note (chord root / slash bass, octave 2–3) under every chord during playback. */
   playBass: boolean;
+  /**
+   * T-103: pick progressions (`prog:<id>`) by Leitner mastery — weak / due ones more often, no
+   * immediate repeat. Undefined = false; "Buổi tập hôm nay" sets true. Mastery is recorded after
+   * every question either way.
+   */
+  adaptive?: boolean;
 }
 
 /** One answer option (choice mode). */
@@ -152,6 +159,14 @@ export interface ProgressionQuizState {
   invalidConfig: boolean;
   storageError: boolean;
   config: ProgressionQuizConfig;
+  /** Input source in use (settings.inputSource). (T-106) */
+  inputSource: InputSource;
+  /**
+   * Play mode with the mic (T-106): each chord is graded by chroma (held ≥ 250 ms above
+   * settings.micChordThreshold), so there are no wrong chords from the mic and `lastTry.played`
+   * is empty. Frames while the app is playing are ignored.
+   */
+  chromaPlay: boolean;
 }
 
 export interface ProgressionQuizApi extends ProgressionQuizState {

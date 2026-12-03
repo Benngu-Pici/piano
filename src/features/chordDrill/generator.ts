@@ -10,7 +10,13 @@ import {
   spellPitchClass,
   type ChordQuality as EngineQuality,
 } from '@/engine';
-import type { ChordDrillConfig, ChordDrillPrompt, DrillInversion } from './contract';
+import { chordItem } from '../shared/adaptive';
+import type {
+  ChordDrillConfig,
+  ChordDrillPrompt,
+  DrillGradingMode,
+  DrillInversion,
+} from './contract';
 
 /** Content quality id → engine suffix. */
 export const ENGINE_QUALITY: Readonly<Record<ChordQuality, EngineQuality>> = {
@@ -104,6 +110,19 @@ export function buildPrompt(combo: DrillCombo, id: string): ChordDrillPrompt {
   };
 }
 
+/** Mastery item key of a combo (`chord:<key>:<quality>:<inv>`, T-103). */
+export function comboItem(c: DrillCombo): string {
+  return chordItem(c.root, c.quality, c.inversion);
+}
+
+/** Config actually drilled: mic (chroma) grading cannot check inversions → root position only. */
+export function effectiveDrillConfig(
+  config: ChordDrillConfig,
+  gradingMode: DrillGradingMode,
+): ChordDrillConfig {
+  return gradingMode === 'chroma' ? { ...config, inversions: [0] } : config;
+}
+
 let promptCounter = 0;
 const defaultId = () => `p${Date.now().toString(36)}-${(promptCounter++).toString(36)}`;
 
@@ -118,6 +137,8 @@ export function nextPrompt(
   rng: () => number = Math.random,
   prev: Pick<ChordDrillPrompt, 'symbol' | 'inversion'> | null = null,
   makeId: () => string = defaultId,
+  /** Chooses among the candidate combos (adaptive pick, T-103); default uniform with `rng`. */
+  pick?: (pool: readonly DrillCombo[]) => DrillCombo | null,
 ): ChordDrillPrompt | null {
   const all = drillCombos(config);
   if (all.length === 0) return null;
@@ -131,7 +152,7 @@ export function nextPrompt(
     pool = otherChord.length > 0 ? otherChord : otherVoicing.length > 0 ? otherVoicing : all;
   }
   const idx = Math.min(pool.length - 1, Math.max(0, Math.floor(rng() * pool.length)));
-  const combo = pool[idx] ?? all[0];
+  const combo = (pick ? pick(pool) : null) ?? pool[idx] ?? all[0];
   return combo ? buildPrompt(combo, makeId()) : null;
 }
 

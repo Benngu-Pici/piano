@@ -41,6 +41,12 @@ export interface EarDegreeConfig {
   changeKeyEvery?: number;
   /** Questions per session; undefined = endless. */
   count?: number;
+  /**
+   * T-103: pick degrees (`degree:<n>`) and keys (`key:<keyName>`) by Leitner mastery — weak / due
+   * ones more often, no immediate repeat. Undefined = false; "Buổi tập hôm nay" sets true.
+   * Mastery is recorded after every question either way.
+   */
+  adaptive?: boolean;
 }
 
 export interface EarDegreePrompt {

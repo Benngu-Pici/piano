@@ -47,7 +47,7 @@ describe('settings store', () => {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
     expect(raw).not.toBeNull();
     const parsed = JSON.parse(raw ?? '{}') as { state: Record<string, unknown>; version: number };
-    expect(parsed.version).toBe(1);
+    expect(parsed.version).toBe(2);
     expect(parsed.state).toMatchObject({ keyCount: 61, showNoteNames: true });
     expect(parsed.state).not.toHaveProperty('update');
   });
@@ -86,14 +86,16 @@ describe('bindSettingsEffects', () => {
       selectMidiInput: (id) => calls.push(`in:${id}`),
       root,
     });
-    expect(calls).toEqual(['vol:0.8', 'kb:false', 'in:null']);
+    // default source 'keyboard' → keyboard fallback on (T-106)
+    expect(calls).toEqual(['vol:0.8', 'kb:true', 'in:null']);
     expect(root.classList.contains('dark')).toBe(true);
     useSettings.getState().setTheme('light');
     expect(root.classList.contains('dark')).toBe(false);
+    useSettings.getState().setInputSource('midi');
     useSettings.getState().setKeyboardFallback(true);
-    expect(calls).toEqual(['vol:0.8', 'kb:false', 'in:null', 'kb:true']);
+    expect(calls).toEqual(['vol:0.8', 'kb:true', 'in:null', 'kb:false', 'kb:true']);
     unbind();
     useSettings.getState().setVolume(0.1);
-    expect(calls).toHaveLength(4);
+    expect(calls).toHaveLength(5);
   });
 });
