@@ -21,7 +21,6 @@ import { midiToLabel } from '@/io';
 import { useSettings } from '@/store/settings';
 import { Badge, Button, Card, PianoKeyboard, Select } from '@/ui';
 import { MelodyNoteResults } from './MelodyNoteResults';
-import { TODO_PAGE_STRINGS } from './pageUtils';
 import { InputSourceSelect } from './InputSourceSelect';
 import { useTouchPiano } from './useTouchPiano';
 
@@ -126,7 +125,7 @@ export function MelodyEchoPage() {
                 : isReview
                   ? roundCorrect
                     ? copy.correct
-                    : TODO_PAGE_STRINGS.melodyRoundResult
+                    : strings.melody.roundResult
                   : copy.sing}
           </h2>
           <p className="font-mono text-sm text-fg-muted">

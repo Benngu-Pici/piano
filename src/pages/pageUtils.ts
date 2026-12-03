@@ -57,32 +57,3 @@ export function formatSignedOffset(offset: number): string {
   if (offset < 0) return `−${Math.abs(offset)}`;
   return '0';
 }
-
-/**
- * Chữ tạm cho trang khi strings.vi.ts chưa có key (Claude chuyển vào strings rồi xóa).
- * Key đề xuất ghi trong comment từng dòng.
- */
-export const TODO_PAGE_STRINGS = {
-  /** strings.touch.recentTitle */
-  touchRecent: 'Lần đổi hợp âm gần đây',
-  /** strings.touch.eventClean */
-  touchEventClean: 'Sạch',
-  /** strings.touch.eventBlurred */
-  touchEventBlurred: 'Nhòe',
-  /** strings.touch.eventMuddy */
-  touchEventMuddy: 'Trầm đục',
-  /** strings.touch.waiting */
-  touchWaiting: 'Đàn vài hợp âm để có nhận xét',
-  /** strings.voiceLeading.summaryTitle */
-  sequenceSummary: 'Tổng kết nối hợp âm',
-  /** strings.voiceLeading.changes */
-  sequenceChanges: '{n} lần đổi hợp âm',
-  /** strings.voiceLeading.keptRatio */
-  sequenceKeptRatio: 'Giữ nốt chung {n}%',
-  /** strings.voiceLeading.avgExtra */
-  sequenceAvgExtra: 'Di chuyển thừa TB {n} nửa cung',
-  /** strings.rhythm.extraNote */
-  melodyExtra: 'Thừa',
-  /** strings.melody.roundResult */
-  melodyRoundResult: 'Kết quả câu vừa đàn',
-} as const;

@@ -4,7 +4,6 @@ import type { TouchSnapshot } from '@/io';
 import { useSettings } from '@/store/settings';
 import { Badge, Card, type BadgeVariant } from '@/ui';
 import { cn } from '@/ui/cn';
-import { TODO_PAGE_STRINGS } from './pageUtils';
 
 const copy = strings.touch;
 
@@ -106,7 +105,7 @@ export const TouchQualityCard = memo(function TouchQualityCard({
       {!isMidi ? (
         <p className="text-ui-sm leading-relaxed text-fg-muted">{copy.midiOnlyHint}</p>
       ) : lines.length === 0 ? (
-        <p className="text-ui-sm text-fg-muted">{TODO_PAGE_STRINGS.touchWaiting}</p>
+        <p className="text-ui-sm text-fg-muted">{strings.touch.waiting}</p>
       ) : (
         <ul className="flex flex-col gap-2" aria-live="polite">
           {lines.map((line) => (
@@ -124,7 +123,7 @@ export const TouchQualityCard = memo(function TouchQualityCard({
       {isMidi && (recent.length > 0 || muddyRecent > 0) && (
         <div className="border-t border-border pt-3">
           <h3 className="mb-2 text-ui-xs font-mono uppercase tracking-wider text-fg-muted">
-            {TODO_PAGE_STRINGS.touchRecent}
+            {strings.touch.recentTitle}
           </h3>
           <ul className="flex flex-wrap gap-1.5">
             {recent.map((ev) => (
@@ -136,9 +135,9 @@ export const TouchQualityCard = memo(function TouchQualityCard({
                   }
                 >
                   {ev.kind === 'clean'
-                    ? TODO_PAGE_STRINGS.touchEventClean
+                    ? strings.touch.eventClean
                     : ev.kind === 'blurred'
-                      ? TODO_PAGE_STRINGS.touchEventBlurred
+                      ? strings.touch.eventBlurred
                       : copy.noPedal}
                 </Badge>
               </li>
@@ -146,7 +145,7 @@ export const TouchQualityCard = memo(function TouchQualityCard({
             {muddyRecent > 0 && (
               <li>
                 <Badge size="sm" variant="hint">
-                  {`${TODO_PAGE_STRINGS.touchEventMuddy} ×${muddyRecent}`}
+                  {`${strings.touch.eventMuddy} ×${muddyRecent}`}
                 </Badge>
               </li>
             )}

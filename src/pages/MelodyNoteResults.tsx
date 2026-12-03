@@ -2,13 +2,12 @@ import { memo } from 'react';
 import { strings, t } from '@/content';
 import type { MelodyEchoNoteVerdict, MelodyEchoRound } from '@/features';
 import { cn } from '@/ui/cn';
-import { TODO_PAGE_STRINGS } from './pageUtils';
 
 const VERDICT_LABEL: Record<MelodyEchoNoteVerdict, string> = {
   ok: strings.status.correct,
   wrong: strings.status.wrong,
   missing: strings.rhythm.missingNote,
-  extra: TODO_PAGE_STRINGS.melodyExtra,
+  extra: strings.rhythm.extraNote,
   early: strings.rhythm.earlyShort,
   late: strings.rhythm.lateShort,
 };
@@ -56,7 +55,7 @@ export const MelodyNoteResults = memo(function MelodyNoteResults({
 
   return (
     <div className="flex flex-col gap-2.5" data-testid="melody-note-results">
-      <ol className="flex flex-wrap gap-2" aria-label={TODO_PAGE_STRINGS.melodyRoundResult}>
+      <ol className="flex flex-wrap gap-2" aria-label={strings.melody.roundResult}>
         {items.map((item) => (
           <li
             key={item.key}

@@ -484,6 +484,7 @@ export const strings = {
   },
 
   rhythm: {
+    extraNote: 'Thừa',
     title: 'Metronome & điệu đệm',
     subtitle: 'Tập điệu đệm theo lưới tay trái / tay phải',
     metronome: 'Metronome',
@@ -557,6 +558,10 @@ export const strings = {
   },
 
   voiceLeading: {
+    summaryTitle: 'Tổng kết nối hợp âm',
+    changes: '{n} lần đổi hợp âm',
+    keptRatio: 'Giữ nốt chung {n}%',
+    avgExtra: 'Di chuyển thừa TB {n} nửa cung',
     title: 'Nối hợp âm',
     subtitle: 'Đàn liên tiếp các hợp âm của vòng, chuyển thế mượt',
     instruction: 'Giữ nốt chung, di chuyển ít nhất',
@@ -578,6 +583,11 @@ export const strings = {
   },
 
   touch: {
+    recentTitle: 'Lần đổi hợp âm gần đây',
+    eventClean: 'Sạch',
+    eventBlurred: 'Nhòe',
+    eventMuddy: 'Trầm đục',
+    waiting: 'Đàn vài hợp âm để có nhận xét',
     title: 'Chất lượng tiếng đàn',
     leftHeavier: 'Tay trái nặng hơn tay phải {n}',
     rightHeavier: 'Tay phải nặng hơn tay trái {n}',
@@ -700,6 +710,7 @@ export const strings = {
   },
 
   melody: {
+    roundResult: 'Kết quả câu vừa đàn',
     title: 'Đàn lại giai điệu',
     subtitle: 'Nghe câu nhạc ngắn rồi đàn lại đúng từng nốt',
     instructions: 'Nghe → hát số bậc → đàn',

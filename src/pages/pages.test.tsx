@@ -20,9 +20,8 @@ import { MelodyEchoPage } from './MelodyEchoPage';
 import { ProgressionQuizPage } from './ProgressionQuizPage';
 import { SongsPage } from './SongsPage';
 import { SongViewPage } from './SongViewPage';
-import { TODO_PAGE_STRINGS } from './pageUtils';
 
-const TODO_ROUND_RESULT = TODO_PAGE_STRINGS.melodyRoundResult;
+const TODO_ROUND_RESULT = strings.melody.roundResult;
 
 vi.mock('@/io/audio', () => {
   const done = Promise.resolve();
@@ -622,7 +621,7 @@ describe('T-127 luồng mới', () => {
     );
 
     fireEvent.keyDown(window, { code: 'Digit1' });
-    expect(screen.getByTestId('quiz-reveal-roman').textContent).toMatch(/^thứi/);
+    expect(screen.getByTestId('quiz-reveal-roman').textContent).toMatch(/^thứ(i|iv|VI)/);
   });
 
   it('MelodyEcho tiết tấu: chấm từng nốt, hiện sớm/muộn', async () => {

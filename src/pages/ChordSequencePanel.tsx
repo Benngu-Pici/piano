@@ -8,7 +8,6 @@ import type {
 } from '@/features';
 import { Badge, Button, CheckIcon, LightbulbIcon, type BadgeVariant } from '@/ui';
 import { cn } from '@/ui/cn';
-import { TODO_PAGE_STRINGS } from './pageUtils';
 
 const vl = strings.voiceLeading;
 
@@ -206,11 +205,11 @@ export function ChordSequenceSummary({ stats }: { stats: ChordSequenceStats }) {
   return (
     <div className="border-t border-border pt-4" data-testid="drill-sequence-summary">
       <h3 className="mb-2.5 text-ui-xs font-mono uppercase tracking-wider text-fg-muted">
-        {TODO_PAGE_STRINGS.sequenceSummary}
+        {strings.voiceLeading.summaryTitle}
       </h3>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-ui-sm font-medium text-fg">
-          {t(TODO_PAGE_STRINGS.sequenceChanges, { n: stats.changes })}
+          {t(strings.voiceLeading.changes, { n: stats.changes })}
         </span>
         {counts.map(({ verdict, n }) => (
           <Badge key={verdict} variant={VERDICT_TONE[verdict]} size="sm">
@@ -221,9 +220,9 @@ export function ChordSequenceSummary({ stats }: { stats: ChordSequenceStats }) {
       <p className="mt-2 text-ui-xs text-fg-muted">
         {[
           stats.keptRatio !== null &&
-            t(TODO_PAGE_STRINGS.sequenceKeptRatio, { n: Math.round(stats.keptRatio * 100) }),
+            t(strings.voiceLeading.keptRatio, { n: Math.round(stats.keptRatio * 100) }),
           stats.avgExtraMovement !== null &&
-            t(TODO_PAGE_STRINGS.sequenceAvgExtra, {
+            t(strings.voiceLeading.avgExtra, {
               n: Math.round(stats.avgExtraMovement * 10) / 10,
             }),
         ]
