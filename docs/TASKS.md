@@ -45,3 +45,14 @@ Trạng thái: todo · in-progress · review · done · blocked
 | T-054 | Chấm điểm theo câu, BUG-007, BUG-008 | feature-dev | T-051 | done | | |
 | T-092 | E2E cho trang đã style + review src/pages | qa-reviewer | T-031 | done | | BUG-009..013 |
 | T-032 | Sửa BUG-009..013, nối TODO_PAGE_STRINGS, sidebar full height | AG-Designer | T-092, T-044 | done | JOB-003 | |
+
+## S4 — F3 Đố vòng + F4 Kho bài
+| ID | Task | Owner | Phụ thuộc | Trạng thái | Job AG | Ghi chú |
+|----|------|-------|-----------|------------|--------|---------|
+| T-013 | parseChordPro (dòng → đoạn hợp âm + lời, directive, lỗi theo dòng), voicing vòng hòa âm | music-engine | T-011 | in-progress | | |
+| T-070 | F3 useProgressionQuiz + contract + raw (chọn đáp án / đàn lại) | feature-dev | T-012, T-022 | in-progress | | |
+| T-071 | F4 useSongs/useSongView + contract + raw (CRUD Dexie, +1/−1, tone của bạn, hiện bậc) | feature-dev | T-013 | todo | | |
+| T-072 | Route /quiz, /songs, /songs/:id | claude | T-070, T-071 | todo | | |
+| T-033 | ChordProView + trang Đố vòng + Kho bài | AG-Designer | T-070, T-071 | todo | JOB-004 | |
+| T-093 | QA S4 | qa-reviewer | T-072 | todo | | |
+| T-061 | Test tay với MIDI thật (S3) | người dùng | – | todo | | hoãn: chưa cắm đàn |
