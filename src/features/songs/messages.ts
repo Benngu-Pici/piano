@@ -56,15 +56,20 @@ export function hasBlockingError(errors: readonly SongEditorError[]): boolean {
   return errors.some((e) => e.severity === 'error');
 }
 
-/** ParseError → displayable editor error (strings.songs.parseError with line + reason). */
+/**
+ * ParseError → displayable editor error. Errors use strings.songs.parseError,
+ * warnings use strings.songs.parseWarning (both with line + reason).
+ */
 export function parseErrorMessage(e: ParseError): SongEditorError {
   const reason = t(songText(REASON_KEY[e.reason]), { text: e.text });
+  const severity = severityOf(e.reason);
+  const template = severity === 'warning' ? strings.songs.parseWarning : strings.songs.parseError;
   return {
     line: e.line,
     reason: e.reason,
-    severity: severityOf(e.reason),
+    severity,
     text: e.text,
-    message: t(strings.songs.parseError, { line: e.line, reason }),
+    message: t(template, { line: e.line, reason }),
   };
 }
 

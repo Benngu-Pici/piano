@@ -58,7 +58,9 @@ describe('validateDraft', () => {
       [4, 'bad-directive', 'error'],
     ]);
     expect(v.valid).toBe(false);
-    expect(v.errors[0]?.message).toBe('Không đọc được ChordPro ở dòng 2: hợp âm lạ "Hx"');
+    expect(v.errors[0]?.message).toBe(
+      'Dòng 2: hợp âm lạ "Hx" — vẫn lưu được, hợp âm sẽ hiện đúng như bạn gõ.',
+    );
     expect(v.errors[1]?.message).toMatch(/^Không đọc được ChordPro ở dòng 3: /);
   });
 
