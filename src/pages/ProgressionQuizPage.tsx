@@ -165,6 +165,8 @@ interface ChordSlotsProps {
   playingIndex: number | null;
   playProgress: PlayProgress | null;
   answered: boolean;
+  /** Nhãn danh sách theo chế độ trả lời (chọn đáp án không "đàn lại"). */
+  mode: QuizAnswerMode;
 }
 
 /**
@@ -176,11 +178,12 @@ const ChordSlots = memo(function ChordSlots({
   playingIndex,
   playProgress,
   answered,
+  mode,
 }: ChordSlotsProps) {
   const total = prompt.chords.length;
   return (
     <ol
-      aria-label={strings.quiz.playBack}
+      aria-label={mode === 'play' ? strings.quiz.playBack : strings.quiz.question}
       className="grid w-full max-w-2xl gap-2 sm:gap-3"
       style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}
     >
@@ -631,6 +634,7 @@ export function ProgressionQuizPage() {
               playingIndex={quiz.playingIndex}
               playProgress={mode === 'play' ? quiz.playProgress : null}
               answered={answered}
+              mode={mode}
             />
 
             {answered && (

@@ -1,9 +1,10 @@
-import { memo, useId, useRef, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import { strings, t } from '@/content';
 import {
   songText,
   useSongLibrary,
+  type SongDraft,
   type SongEditorError,
   type SongLibraryApi,
   type SongListItem,
@@ -24,6 +25,7 @@ import {
   TrashIcon,
 } from '@/ui';
 import { cn } from '@/ui/cn';
+import { TODO_PAGE_STRINGS } from './pageUtils';
 
 const FIELD_CLASSES = cn(
   'w-full min-h-11 rounded-md border border-border-strong bg-surface px-3.5 py-2.5 text-base text-fg',
@@ -165,32 +167,49 @@ function EditorProblems({
   return (
     <div aria-live="polite" className="flex flex-col gap-2">
       {lineErrors.length > 0 && (
-        <ul
-          data-testid="song-editor-errors"
-          className="flex flex-col gap-1.5 rounded-md border border-wrong-border bg-wrong-soft p-3"
-        >
-          {lineErrors.map((e, i) => (
-            <li
-              key={`${e.line}-${e.reason}-${i}`}
-              className="flex items-start gap-2.5 text-ui-sm text-wrong-text"
-            >
-              <CrossIcon size={16} className="mt-0.5 shrink-0" />
-              <button
-                type="button"
-                onClick={() => {
-                  if (textareaRef.current) focusTextareaLine(textareaRef.current, e.line);
-                }}
-                aria-label={`${t(strings.songs.goToLine, { line: e.line })}: ${e.message}`}
+        <ul data-testid="song-editor-errors" className="flex flex-col gap-1.5">
+          {lineErrors.map((e, i) => {
+            const isWarning = e.severity === 'warning';
+            return (
+              <li
+                key={`${e.line}-${e.reason}-${i}`}
+                data-severity={e.severity}
                 className={cn(
-                  'text-left underline decoration-wrong-border underline-offset-4 cursor-pointer',
-                  'hover:decoration-current rounded-sm',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'flex items-start gap-2.5 rounded-md border px-3 py-2 text-ui-sm',
+                  isWarning
+                    ? 'border-hint-border bg-hint-soft text-hint-text'
+                    : 'border-wrong-border bg-wrong-soft text-wrong-text',
                 )}
               >
-                {e.message}
-              </button>
-            </li>
-          ))}
+                {isWarning ? (
+                  <InfoIcon size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+                ) : (
+                  <CrossIcon size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+                )}
+                <span className="sr-only">
+                  {isWarning
+                    ? TODO_PAGE_STRINGS.songs.problemWarning
+                    : TODO_PAGE_STRINGS.songs.problemError}
+                  :{' '}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (textareaRef.current) focusTextareaLine(textareaRef.current, e.line);
+                  }}
+                  aria-label={`${t(strings.songs.goToLine, { line: e.line })}: ${e.message}`}
+                  className={cn(
+                    'text-left underline underline-offset-4 cursor-pointer',
+                    isWarning ? 'decoration-hint-border' : 'decoration-wrong-border',
+                    'hover:decoration-current rounded-sm',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  )}
+                >
+                  {e.message}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
       {generalErrors.length > 0 && (
@@ -216,105 +235,161 @@ function SongEditor({ lib }: { lib: SongLibraryApi }) {
   const helpId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const heading = editor.mode === 'new' ? strings.songs.addSong : strings.songs.editSong;
-  const hasLineErrors = editor.errors.some((e) => e.line > 0);
+  const hasLineErrors = editor.errors.some((e) => e.line > 0 && e.severity === 'error');
+
+  // BUG-017: chụp bản nháp lúc mở editor; Esc / X / Hủy hỏi trước khi bỏ nội dung đã đổi.
+  const sessionKey = editor.open ? `${editor.mode}:${editor.songId ?? ''}` : null;
+  const [initial, setInitial] = useState<{ key: string | null; draft: SongDraft }>(() => ({
+    key: sessionKey,
+    draft: { title: editor.title, artist: editor.artist, chordpro: editor.chordpro },
+  }));
+  if (initial.key !== sessionKey) {
+    setInitial({
+      key: sessionKey,
+      draft: { title: editor.title, artist: editor.artist, chordpro: editor.chordpro },
+    });
+  }
+  const dirty =
+    editor.open &&
+    (editor.title !== initial.draft.title ||
+      editor.artist !== initial.draft.artist ||
+      editor.chordpro !== initial.draft.chordpro);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  if (!editor.open && confirmDiscard) setConfirmDiscard(false);
+
+  const dirtyRef = useRef(dirty);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+  const { closeEditor } = lib;
+  const requestClose = useCallback(() => {
+    if (dirtyRef.current) setConfirmDiscard(true);
+    else closeEditor();
+  }, [closeEditor]);
+  const keepEditing = useCallback(() => setConfirmDiscard(false), []);
+  const discard = useCallback(() => {
+    setConfirmDiscard(false);
+    closeEditor();
+  }, [closeEditor]);
 
   return (
-    <Modal
-      open={editor.open}
-      onClose={lib.closeEditor}
-      title={heading}
-      size="xl"
-      closeOnBackdrop={false}
-      closeLabel={strings.common.close}
-      footer={
-        <>
-          <Button variant="secondary" onClick={lib.closeEditor}>
-            {strings.common.cancel}
-          </Button>
-          <Button
-            type="submit"
-            form={formId}
-            disabled={!editor.canSave}
-            leftIcon={<CheckIcon size={18} />}
-          >
-            {editor.saving ? strings.songs.saving : strings.common.save}
-          </Button>
-        </>
-      }
-    >
-      <form
-        id={formId}
-        aria-label={heading}
-        className="flex flex-col gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void lib.saveDraft();
-        }}
+    <>
+      <Modal
+        open={editor.open}
+        onClose={requestClose}
+        title={heading}
+        size="xl"
+        closeOnBackdrop={false}
+        closeLabel={strings.common.close}
+        footer={
+          <>
+            <Button variant="secondary" onClick={requestClose}>
+              {strings.common.cancel}
+            </Button>
+            <Button
+              type="submit"
+              form={formId}
+              disabled={!editor.canSave}
+              leftIcon={<CheckIcon size={18} />}
+            >
+              {editor.saving ? strings.songs.saving : strings.common.save}
+            </Button>
+          </>
+        }
       >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={titleId} className="text-base font-medium text-fg">
-              {songText('titleLabel')}
-            </label>
-            <input
-              id={titleId}
-              type="text"
-              value={editor.title}
-              placeholder={editor.resolvedTitle}
-              autoComplete="off"
-              onChange={(e) => lib.updateDraft({ title: e.target.value })}
-              className={FIELD_CLASSES}
-            />
+        <form
+          id={formId}
+          aria-label={heading}
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void lib.saveDraft();
+          }}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={titleId} className="text-base font-medium text-fg">
+                {songText('titleLabel')}
+              </label>
+              <input
+                id={titleId}
+                type="text"
+                value={editor.title}
+                placeholder={editor.resolvedTitle}
+                autoComplete="off"
+                onChange={(e) => lib.updateDraft({ title: e.target.value })}
+                className={FIELD_CLASSES}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={artistId} className="text-base font-medium text-fg">
+                {songText('artistLabel')}
+              </label>
+              <input
+                id={artistId}
+                type="text"
+                value={editor.artist}
+                autoComplete="off"
+                onChange={(e) => lib.updateDraft({ artist: e.target.value })}
+                className={FIELD_CLASSES}
+              />
+            </div>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={artistId} className="text-base font-medium text-fg">
-              {songText('artistLabel')}
-            </label>
-            <input
-              id={artistId}
-              type="text"
-              value={editor.artist}
-              autoComplete="off"
-              onChange={(e) => lib.updateDraft({ artist: e.target.value })}
-              className={FIELD_CLASSES}
-            />
-          </div>
-        </div>
 
-        <div className="flex flex-col gap-1.5">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <label htmlFor={chordproId} className="text-base font-medium text-fg">
-              {songText('chordproLabel')}
-            </label>
-            {editor.detectedKeyDisplay !== null && (
-              <Badge variant="primary" size="sm" data-testid="song-editor-key">
-                {t(songText('detectedKey'), { key: editor.detectedKeyDisplay })}
-              </Badge>
-            )}
+          <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <label htmlFor={chordproId} className="text-base font-medium text-fg">
+                {songText('chordproLabel')}
+              </label>
+              {editor.detectedKeyDisplay !== null && (
+                <Badge variant="primary" size="sm" data-testid="song-editor-key">
+                  {t(songText('detectedKey'), { key: editor.detectedKeyDisplay })}
+                </Badge>
+              )}
+            </div>
+            <p id={helpId} className="text-ui-xs text-fg-muted">
+              {strings.songs.chordproHelp}
+            </p>
+            <EditorProblems errors={editor.errors} textareaRef={textareaRef} />
+            <textarea
+              ref={textareaRef}
+              id={chordproId}
+              rows={14}
+              spellCheck={false}
+              value={editor.chordpro}
+              placeholder={strings.songs.chordproPlaceholder}
+              aria-describedby={helpId}
+              aria-invalid={hasLineErrors}
+              onChange={(e) => lib.updateDraft({ chordpro: e.target.value })}
+              className={cn(
+                FIELD_CLASSES,
+                'min-h-[16rem] resize-y font-mono text-base leading-relaxed sm:min-h-[20rem]',
+                hasLineErrors && 'border-wrong',
+              )}
+            />
           </div>
-          <p id={helpId} className="text-ui-xs text-fg-muted">
-            {strings.songs.chordproHelp}
-          </p>
-          <EditorProblems errors={editor.errors} textareaRef={textareaRef} />
-          <textarea
-            ref={textareaRef}
-            id={chordproId}
-            rows={14}
-            spellCheck={false}
-            value={editor.chordpro}
-            placeholder={strings.songs.chordproPlaceholder}
-            aria-describedby={helpId}
-            aria-invalid={hasLineErrors}
-            onChange={(e) => lib.updateDraft({ chordpro: e.target.value })}
-            className={cn(
-              FIELD_CLASSES,
-              'min-h-[16rem] resize-y font-mono text-base leading-relaxed sm:min-h-[20rem]',
-              hasLineErrors && 'border-wrong',
-            )}
-          />
-        </div>
-      </form>
-    </Modal>
+        </form>
+      </Modal>
+      <Modal
+        open={editor.open && confirmDiscard}
+        onClose={keepEditing}
+        title={TODO_PAGE_STRINGS.songs.discardTitle}
+        size="sm"
+        closeLabel={strings.common.close}
+        footer={
+          <>
+            <Button variant="secondary" onClick={keepEditing}>
+              {strings.common.back}
+            </Button>
+            <Button variant="danger" onClick={discard} leftIcon={<TrashIcon size={18} />}>
+              {TODO_PAGE_STRINGS.songs.discardConfirm}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-body text-fg">{TODO_PAGE_STRINGS.songs.discardMessage}</p>
+      </Modal>
+    </>
   );
 }
 

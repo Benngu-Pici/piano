@@ -13,6 +13,7 @@ import { HomePage } from './HomePage';
 import { ProgressionQuizPage } from './ProgressionQuizPage';
 import { SongsPage } from './SongsPage';
 import { SongViewPage } from './SongViewPage';
+import { TODO_PAGE_STRINGS } from './pageUtils';
 
 vi.mock('@/io/audio', () => {
   const done = Promise.resolve();
@@ -307,12 +308,32 @@ describe('SongsPage', () => {
 
     const dialog = screen.getByRole('dialog', { name: strings.songs.addSong });
     const textarea = within(dialog).getByLabelText(strings.songs.chordproLabel);
+    const save = within(dialog).getByRole('button', { name: strings.common.save });
+    // Hợp âm lạ = cảnh báo (không chặn lưu); thiếu "]" = lỗi (chặn lưu).
     fireEvent.change(textarea, {
       target: { value: '{title: Bài riêng}\n{key: G}\n[G]Một [Hx]hai' },
     });
-    expect(screen.getByTestId('song-editor-errors').textContent).toMatch(/dòng 3/);
-    const save = within(dialog).getByRole('button', { name: strings.common.save });
+    const warnings = screen.getByTestId('song-editor-errors');
+    expect(warnings.textContent).toContain(
+      t(strings.songs.parseWarning, {
+        line: 3,
+        reason: t(strings.songs.reasonUnknownChord, { text: 'Hx' }),
+      }),
+    );
+    expect(warnings.querySelector('[data-severity="warning"]')).not.toBeNull();
+    expect(save).toHaveProperty('disabled', false);
+    expect(textarea.getAttribute('aria-invalid')).toBe('false');
+
+    fireEvent.change(textarea, {
+      target: { value: '{title: Bài riêng}\n{key: G}\n[G]Một [Em hai' },
+    });
+    const errors = screen.getByTestId('song-editor-errors');
+    expect(errors.querySelector('[data-severity="error"]')).not.toBeNull();
+    expect(errors.textContent).toContain(
+      t(strings.songs.parseError, { line: 3, reason: strings.songs.reasonUnclosedBracket }),
+    );
     expect(save).toHaveProperty('disabled', true);
+    expect(textarea.getAttribute('aria-invalid')).toBe('true');
 
     fireEvent.change(textarea, {
       target: { value: '{title: Bài riêng}\n{key: G}\n[G]Một [Em]hai [C]ba [D]bốn' },
@@ -342,6 +363,44 @@ describe('SongsPage', () => {
     fireEvent.click(within(confirm).getByRole('button', { name: strings.common.delete }));
     await waitFor(() => expect(screen.getAllByTestId('song-card')).toHaveLength(3));
     expect(await db.songs.count()).toBe(0);
+  });
+
+  it('asks before discarding a changed draft on Esc / X, closes directly when unchanged (BUG-017)', async () => {
+    renderSongs();
+    await waitFor(() => expect(screen.getAllByTestId('song-card')).toHaveLength(3));
+    const openAdd = () => {
+      const add = screen.getAllByRole('button', { name: strings.songs.addSong })[0];
+      if (!add) throw new Error('no add button');
+      fireEvent.click(add);
+      return screen.getByRole('dialog', { name: strings.songs.addSong });
+    };
+
+    // Không đổi gì → Esc đóng ngay.
+    openAdd();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // Đã gõ → Esc hỏi; "Quay lại" giữ nguyên nháp.
+    let dialog = openAdd();
+    fireEvent.change(within(dialog).getByLabelText(strings.songs.chordproLabel), {
+      target: { value: '{title: Nháp}\n[C]Một' },
+    });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    let confirm = screen.getByRole('dialog', { name: TODO_PAGE_STRINGS.songs.discardTitle });
+    fireEvent.click(within(confirm).getByRole('button', { name: strings.common.back }));
+    expect(screen.queryByRole('dialog', { name: TODO_PAGE_STRINGS.songs.discardTitle })).toBeNull();
+    dialog = screen.getByRole('dialog', { name: strings.songs.addSong });
+    expect(
+      (within(dialog).getByLabelText(strings.songs.chordproLabel) as HTMLTextAreaElement).value,
+    ).toMatch(/Nháp/);
+
+    // Nút X → hỏi; xác nhận bỏ → đóng editor.
+    fireEvent.click(within(dialog).getByRole('button', { name: strings.common.close }));
+    confirm = screen.getByRole('dialog', { name: TODO_PAGE_STRINGS.songs.discardTitle });
+    fireEvent.click(
+      within(confirm).getByRole('button', { name: TODO_PAGE_STRINGS.songs.discardConfirm }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

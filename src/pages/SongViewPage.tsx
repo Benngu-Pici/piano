@@ -11,6 +11,7 @@ import {
   type SongLabelMode,
   type SongViewApi,
 } from '@/features';
+import { suspendKeyboardFallback } from '@/io';
 import { SONG_FONT_SCALES } from '@/store/settings';
 import {
   ArrowLeftIcon,
@@ -429,6 +430,9 @@ export function SongViewPage() {
   const { id = '' } = useParams<{ id: string }>();
   const v = useSongView(id);
   useSongViewShortcuts(v);
+  // Trang bài không nhập nốt: tạm ngưng bàn phím thay đàn để D/Z/X không phát nốt lạ (BUG-015).
+  useEffect(() => suspendKeyboardFallback(), []);
+  const offsetLabel = formatSignedOffset(normalizeKeyOffset(v.offset));
 
   if (v.status !== 'ready' || !v.song) {
     const notFound = v.status === 'not-found';
@@ -511,10 +515,10 @@ export function SongViewPage() {
               variant="active"
               size="md"
               data-testid="song-offset"
-              title={t(strings.songs.transposeBy, { n: v.offsetDisplay })}
+              title={t(strings.songs.transposeBy, { n: offsetLabel })}
               className="font-mono tabular-nums"
             >
-              {v.offsetDisplay}
+              {offsetLabel}
             </Badge>
           )}
           {v.isYourKey && (
