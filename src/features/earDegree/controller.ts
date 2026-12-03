@@ -1,5 +1,5 @@
 import { midiBus, type NoteBus } from '@/io';
-import { keyToString, type DegreeNumber } from '@/engine';
+import { keyToString, type DegreeNumber, type Key } from '@/engine';
 import type { JsonObject } from '@/db/db';
 import {
   createId,
@@ -26,7 +26,9 @@ import type {
   EarDegreeState,
 } from './contract';
 import {
+  answerFromButton,
   answerFromMidi,
+  earKey,
   isCorrectAnswer,
   isValidEarConfig,
   nextEarPrompt,
@@ -66,6 +68,10 @@ export interface EarDegreeController {
   whenIdle(): Promise<void>;
 }
 
+/** Mastery item of a key: `key:C` for major (unchanged), `key:Am` for minor keys (T-125). */
+const earKeyItem = (key: Key): string =>
+  keyItem(key.mode === 'minor' ? keyToString(key) : key.tonic);
+
 export const DEFAULT_EAR_AUTO_ADVANCE_MS = 900;
 export const DEFAULT_EAR_GAP_MS = 300;
 
@@ -83,6 +89,7 @@ function configToJson(c: EarDegreeConfig): JsonObject {
   return {
     keys: [...c.keys],
     mode: c.mode,
+    ...(c.minorScale !== undefined && { minorScale: c.minorScale }),
     level: c.level,
     range: c.range ? { low: c.range.low, high: c.range.high } : null,
     autoNext: c.autoNext,
@@ -179,8 +186,10 @@ export function createEarDegreeController(
         return item === null ? null : (degrees.find((d) => degreeItem(d) === item) ?? null);
       },
       key: (keys) => {
-        const item = mastery.pick(keys.map(keyItem), wallNow(), rng);
-        return item === null ? null : (keys.find((k) => keyItem(k) === item) ?? null);
+        const mode = state.config.mode;
+        const itemOf = (k: (typeof keys)[number]) => earKeyItem(earKey(k, mode));
+        const item = mastery.pick(keys.map(itemOf), wallNow(), rng);
+        return item === null ? null : (keys.find((k) => itemOf(k) === item) ?? null);
       },
     };
   };
@@ -248,7 +257,7 @@ export function createEarDegreeController(
     const ok = feedback.status === 'correct';
     // one answer per question → it is the first try (T-103 Leitner, fire-and-forget)
     mastery.record(degreeItem(prompt.degree), ok, at);
-    mastery.record(keyItem(prompt.key.tonic), ok, at);
+    mastery.record(earKeyItem(prompt.key), ok, at);
     const sid = sessionId;
     const replayCount = replays;
     queue.run((p) =>
@@ -258,6 +267,8 @@ export function createEarDegreeController(
         at,
         prompt: {
           key: keyToString(prompt.key),
+          mode: prompt.mode,
+          minorScale: prompt.minorScale,
           level: prompt.level,
           degree: prompt.degree,
           targetMidi: prompt.targetMidi,
@@ -428,12 +439,14 @@ export function createEarDegreeController(
       playQuestion(true);
     },
     answer(degree) {
-      evaluate({ degree, alter: 0, label: String(degree) }, 'keys');
+      const p = state.prompt;
+      if (!p) return;
+      evaluate(answerFromButton(degree, p.key, p.minorScale), 'keys');
     },
     answerNote(midi) {
       const p = state.prompt;
       if (!p) return;
-      const a = answerFromMidi(midi, p.key);
+      const a = answerFromMidi(midi, p.key, p.minorScale);
       if (a) evaluate(a, 'midi');
     },
     stop() {

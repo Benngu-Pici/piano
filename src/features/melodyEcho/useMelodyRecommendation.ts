@@ -6,6 +6,10 @@ import { levelDecision, type LevelDecision } from '../shared/adaptive';
 
 export const MELODY_PRACTICE_COUNT = 10;
 
+/** Level ladder for recommendations: m1…m8. m6h (harmonic minor, T-125) is a side level: chosen
+ *  explicitly, it stays recommended; it is never reached by levelling up from m8. */
+const LADDER: readonly MelodyLevelId[] = MELODY_LEVEL_IDS.filter((id) => id !== 'm6h');
+
 async function loadRecommendation(): Promise<{ level: MelodyLevelId; decision: LevelDecision }> {
   const sessions = await db.sessions
     .where('feature')
@@ -23,19 +27,17 @@ async function loadRecommendation(): Promise<{ level: MelodyLevelId; decision: L
   const latest = sessions.at(-1);
   const previous = sessions.at(-2);
   const level = Array.isArray(latest?.config.levels) ? latest.config.levels[0] : null;
-  const index = MELODY_LEVEL_IDS.findIndex((candidate) => candidate === level);
+  if (level === 'm6h') return { level: 'm6h', decision: 'stay' };
+  const index = LADDER.findIndex((candidate) => candidate === level);
   if (index < 0 || !latest?.stats) return { level: 'm1', decision: 'stay' };
   const sameLevel = Array.isArray(previous?.config.levels) && previous.config.levels[0] === level;
   const stats = sameLevel && previous.stats ? [previous.stats, latest.stats] : [latest.stats];
   const decision = levelDecision(stats);
   const next = Math.max(
     0,
-    Math.min(
-      MELODY_LEVEL_IDS.length - 1,
-      index + (decision === 'up' ? 1 : decision === 'down' ? -1 : 0),
-    ),
+    Math.min(LADDER.length - 1, index + (decision === 'up' ? 1 : decision === 'down' ? -1 : 0)),
   );
-  return { level: MELODY_LEVEL_IDS[next]!, decision: next === index ? 'stay' : decision };
+  return { level: LADDER[next] ?? 'm1', decision: next === index ? 'stay' : decision };
 }
 
 export function useMelodyRecommendation() {

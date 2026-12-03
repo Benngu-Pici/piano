@@ -63,3 +63,11 @@ export {
   type MasteryTracker,
 } from './shared/mastery';
 export { MIC_CHORD_HOLD_MS, createChromaHold, type ChromaHold } from './shared/chromaHold';
+
+// T-125 đàn lại giai điệu có tiết tấu, nối hợp âm, giọng thứ
+export * from './melodyEcho/contract';
+export { useMelodyEcho } from './melodyEcho/useMelodyEcho';
+// T-126 chất lượng tiếng đàn
+export { TouchQualityRaw } from './shared/TouchQualityRaw';
+export { startTouchSession, touchSummary, type TouchSession } from './shared/touch';
+export { useTouchQuality } from './shared/useTouchQuality';

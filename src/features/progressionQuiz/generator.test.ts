@@ -23,13 +23,17 @@ const byId = (id: string): Progression => {
 const CONFIG: ProgressionQuizConfig = defaultProgressionQuizConfig();
 
 describe('progression quiz generator', () => {
-  it('default pool = every quizable progression; non-quizable ids are ignored', () => {
-    expect(quizPool(CONFIG).map((p) => p.id)).toEqual(QUIZABLE_PROGRESSIONS.map((p) => p.id));
+  it('default pool = every quizable MAJOR progression; non-quizable ids are ignored', () => {
+    const majors = QUIZABLE_PROGRESSIONS.filter((p) => p.mode !== 'minor');
+    expect(quizPool(CONFIG).map((p) => p.id)).toEqual(majors.map((p) => p.id));
+    expect(quizPool({ ...CONFIG, modes: ['major', 'minor'] }).map((p) => p.id)).toEqual(
+      QUIZABLE_PROGRESSIONS.map((p) => p.id),
+    );
     expect(QUIZABLE_PROGRESSIONS.every((p) => p.quizable)).toBe(true);
     expect(quizPool({ progressionIds: ['p-canon', 'p-1-5-6-4'] }).map((p) => p.id)).toEqual([
       'p-1-5-6-4',
     ]);
-    expect(quizPool({ progressionIds: [] })).toHaveLength(QUIZABLE_PROGRESSIONS.length);
+    expect(quizPool({ progressionIds: [] })).toHaveLength(majors.length);
     expect(isValidQuizConfig({ ...CONFIG, progressionIds: ['p-canon', 'p-1-5-6-4'] })).toBe(false);
     expect(isValidQuizConfig({ ...CONFIG, keys: [] })).toBe(false);
     expect(nextQuizPrompt({ ...CONFIG, keys: [] })).toBeNull();

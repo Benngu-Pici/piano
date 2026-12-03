@@ -18,13 +18,20 @@ export interface FeaturePersistence {
     startedAt: number;
   }): Promise<unknown>;
   recordAttempt(attempt: NewAttempt): Promise<unknown>;
-  endSession(id: string, stats: SessionStats, endedAt: number): Promise<unknown>;
+  /** `summary` (optional, T-126) is stored as `SessionRow.summary`. */
+  endSession(
+    id: string,
+    stats: SessionStats,
+    endedAt: number,
+    summary?: JsonObject,
+  ): Promise<unknown>;
 }
 
 export const dbPersistence: FeaturePersistence = {
   startSession: (input) => startSession(input),
   recordAttempt: (a) => recordAttempt(a),
-  endSession: (id, stats, endedAt) => endSession(id, stats, { endedAt }),
+  endSession: (id, stats, endedAt, summary) =>
+    endSession(id, stats, summary === undefined ? { endedAt } : { endedAt, summary }),
 };
 
 /**

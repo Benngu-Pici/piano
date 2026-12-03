@@ -1,40 +1,39 @@
 import { useEffect, useRef, useState } from 'react';
-import { KEY_NAMES, type KeyName } from '@/content';
-import {
-  generateMelody,
-  gradeMelody,
-  type GeneratedMelody,
-  type MelodyGrade,
-  type MelodyLevelId,
-} from '@/engine';
-import { ensureAudio, midiBus, playNote, playSequence, type SequenceHandle } from '@/io';
+import { KEY_NAMES } from '@/content';
+import { generateMelody } from '@/engine';
+import { midiBus, playNote } from '@/io';
 import { useSettings } from '@/store/settings';
 import { melodyItem } from '../shared/adaptive';
 import { createMasteryTracker, dbMasteryStore } from '../shared/mastery';
 import { createPersistenceQueue, createId, dbPersistence } from '../shared/persistence';
 import { applyOutcome, EMPTY_SCORE, summarize } from '../shared/score';
+import { playMelody, type MelodyPlayback } from './audio';
+import type {
+  MelodyEchoApi,
+  MelodyEchoOptions,
+  MelodyEchoPhase,
+  MelodyEchoRound,
+} from './contract';
+import {
+  EVEN_BPM,
+  EVEN_SLOW_BPM,
+  gradeRound,
+  melodySchedule,
+  RHYTHM_BPM,
+  RHYTHM_SLOW_BPM,
+} from './rhythmRound';
 
-interface Round {
-  melody: GeneratedMelody;
-  level: MelodyLevelId;
-  key: KeyName;
-  notes: number[];
-  readyAt: number;
-  grade: MelodyGrade | null;
-}
-
-interface MelodyOptions {
-  levels: readonly MelodyLevelId[];
-  keys?: readonly KeyName[];
-  count?: number;
-  checkpointWeek?: number;
-  adaptive?: boolean;
-}
+type Round = MelodyEchoRound;
 
 const pick = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)]!;
 
-export function useMelodyEcho(options: MelodyOptions) {
-  const [phase, setPhase] = useState<'idle' | 'listening' | 'answer' | 'review'>('idle');
+/**
+ * Headless F7 "Đàn lại giai điệu". Notes are collected from the bus (one re-render per note:
+ * the page shows the notes as they are played). With `options.rhythm` the melody has a rhythm,
+ * is played with real lengths and graded for timing too (T-125).
+ */
+export function useMelodyEcho(options: MelodyEchoOptions): MelodyEchoApi {
+  const [phase, setPhase] = useState<MelodyEchoPhase>('idle');
   const [round, setRound] = useState<Round | null>(null);
   const [score, setScore] = useState(() => summarize(EMPTY_SCORE));
   const [error, setError] = useState<'audio' | 'storage' | null>(null);
@@ -45,7 +44,7 @@ export function useMelodyEcho(options: MelodyOptions) {
   const session = useRef<{ id: string; score: typeof EMPTY_SCORE } | null>(null);
   const active = useRef<Round | null>(null);
   const accepting = useRef(false);
-  const playback = useRef<SequenceHandle | null>(null);
+  const playback = useRef<MelodyPlayback | null>(null);
   const playbackVersion = useRef(0);
 
   function finishSession() {
@@ -66,6 +65,7 @@ export function useMelodyEcho(options: MelodyOptions) {
       if (event.source !== (input === 'touch' ? 'pointer' : input)) return;
       if (current.notes.length >= current.melody.midi.length + 8) return;
       current.notes = [...current.notes, event.note];
+      current.times = [...current.times, event.time];
       setRound({ ...current });
       if (event.source === 'keyboard') playNote(event.note, 0.22);
     });
@@ -91,13 +91,17 @@ export function useMelodyEcho(options: MelodyOptions) {
     setPhase('listening');
     setError(null);
     try {
-      const audio = await ensureAudio();
-      if (version !== playbackVersion.current) return;
-      if (audio.state !== 'running') throw new Error('AudioContext is not running');
-      const sequence = playSequence(
-        current.melody.midi.map((note) => [note]),
-        slow ? 90 : 135,
-      );
+      const rhythmic = current.melody.durations !== undefined;
+      const bpm = rhythmic
+        ? slow
+          ? RHYTHM_SLOW_BPM
+          : RHYTHM_BPM
+        : slow
+          ? EVEN_SLOW_BPM
+          : EVEN_BPM;
+      current.bpm = bpm;
+      const { notes, totalSec } = melodySchedule(current.melody, bpm);
+      const sequence = playMelody(notes, totalSec);
       playback.current = sequence;
       await sequence.done;
       if (version !== playbackVersion.current) return;
@@ -125,6 +129,7 @@ export function useMelodyEcho(options: MelodyOptions) {
           feature: 'melodyEcho',
           config: {
             levels: options.levels,
+            ...(options.rhythm && options.rhythm.length > 0 && { rhythm: options.rhythm }),
             count: options.count ?? null,
             checkpointWeek: options.checkpointWeek,
           },
@@ -145,13 +150,21 @@ export function useMelodyEcho(options: MelodyOptions) {
     const level =
       options.levels.find((item) => melodyItem(item) === preferred) ?? pick(options.levels);
     const key = pick(options.keys?.length ? options.keys : KEY_NAMES);
+    const rhythm = options.rhythm && options.rhythm.length > 0 ? pick(options.rhythm) : null;
     const current: Round = {
       level,
       key,
-      melody: generateMelody(level, key),
+      melody: generateMelody(level, key, Math.random, rhythm ? { rhythm } : {}),
       notes: [],
+      times: [],
       readyAt: 0,
       grade: null,
+      rhythm,
+      bpm: rhythm ? RHYTHM_BPM : EVEN_BPM,
+      rhythmGrade: null,
+      timing: null,
+      perNote: null,
+      correct: null,
     };
     active.current = current;
     setRound({ ...current });
@@ -162,6 +175,7 @@ export function useMelodyEcho(options: MelodyOptions) {
     const current = active.current;
     if (!current || current.grade) return;
     current.notes = [];
+    current.times = [];
     setRound({ ...current });
     void listen(current, slow);
   }
@@ -170,6 +184,7 @@ export function useMelodyEcho(options: MelodyOptions) {
     const current = active.current;
     if (!accepting.current || !current) return;
     current.notes = current.notes.slice(0, -1);
+    current.times = current.times.slice(0, -1);
     setRound({ ...current });
   }
 
@@ -178,27 +193,55 @@ export function useMelodyEcho(options: MelodyOptions) {
     const currentSession = session.current;
     if (!current || !currentSession || !accepting.current) return;
     accepting.current = false;
-    const grade = gradeMelody(current.melody.midi, skip ? [] : current.notes);
+    const graded = gradeRound(
+      current.melody,
+      skip ? [] : current.notes,
+      skip ? [] : current.times,
+      current.bpm,
+    );
+    const grade = graded.grade;
     const reactionMs = skip ? null : Math.max(0, performance.now() - current.readyAt);
     current.grade = grade;
+    current.rhythmGrade = graded.rhythmGrade;
+    current.timing = graded.timing;
+    current.perNote = graded.perNote;
+    current.correct = graded.correct;
     const at = Date.now();
-    mastery.record(melodyItem(current.level), grade.correct, at);
+    mastery.record(melodyItem(current.level), graded.correct, at);
     queue.run((p) =>
       p.recordAttempt({
         feature: 'melodyEcho',
         sessionId: currentSession.id,
         at,
-        prompt: { level: current.level, key: current.key, notes: current.melody.midi },
-        ok: grade.correct,
+        prompt: {
+          level: current.level,
+          key: current.key,
+          notes: current.melody.midi,
+          ...(current.rhythm && {
+            rhythm: current.rhythm,
+            durations: current.melody.durations ?? [],
+          }),
+        },
+        ok: graded.correct,
         reactionMs,
-        detail: { notes: current.notes, accuracy: grade.accuracy, skipped: skip },
+        detail: {
+          notes: current.notes,
+          accuracy: graded.accuracy,
+          skipped: skip,
+          ...(graded.timing && {
+            pitchAccuracy: grade.accuracy,
+            timing: graded.timing,
+            perNote: graded.perNote,
+            tempoBpm: graded.rhythmGrade?.rhythm.tempoBpm ?? null,
+          }),
+        },
       }),
     );
     currentSession.score = applyOutcome(
       currentSession.score,
       skip
         ? { kind: 'skipped' }
-        : grade.correct
+        : graded.correct
           ? { kind: 'correct', reactionMs }
           : { kind: 'wrong' },
     );

@@ -1,5 +1,10 @@
 import { EXAM_DATE, ROADMAP_START, roadmap, WEEKDAYS, type PracticeBlock } from '@/content';
 import { toDateKey } from '@/db/db';
+import type { DegreeNumber } from '@/engine';
+import type { ChordDrillConfig, DrillInversion } from '../chordDrill/contract';
+import type { EarDegreeConfig } from '../earDegree/contract';
+import type { MelodyEchoOptions } from '../melodyEcho/contract';
+import type { ProgressionQuizConfig } from '../progressionQuiz/contract';
 
 const DAY_MS = 86_400_000;
 
@@ -77,4 +82,87 @@ export function practiceStreak(dates: ReadonlySet<string>, today: string): numbe
     date -= DAY_MS;
   }
   return count;
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* T-125/T-126: block config → feature config (pages call these instead of mapping by hand)    */
+/* ------------------------------------------------------------------------------------------ */
+
+type BlockConfig<A extends PracticeBlock['activity']> = NonNullable<
+  Extract<PracticeBlock, { activity: A }>['config']
+>;
+
+const isInversion = (n: number): n is DrillInversion => n === 0 || n === 1 || n === 2 || n === 3;
+const isDegree = (n: number): n is DegreeNumber => Number.isInteger(n) && n >= 1 && n <= 7;
+
+/**
+ * Chord Drill config of a Today block: keys, minorRoots, qualities, inversions, sequence,
+ * touchQuality (+ adaptive). Fields the block omits keep `defaults`.
+ */
+export function chordDrillConfigFromBlock(
+  block: BlockConfig<'chordDrill'>,
+  defaults: ChordDrillConfig,
+): ChordDrillConfig {
+  return {
+    ...defaults,
+    keys: [...block.keys],
+    qualities: [...block.qualities],
+    inversions: block.inversions.filter(isInversion),
+    adaptive: true,
+    ...(block.minorRoots && { minorRoots: [...block.minorRoots] }),
+    ...(block.sequence && {
+      sequence: {
+        length: block.sequence.length,
+        ...(block.sequence.progressions && { progressions: [...block.sequence.progressions] }),
+      },
+    }),
+    ...(block.touchQuality !== undefined && { touchQuality: block.touchQuality }),
+  };
+}
+
+/**
+ * Nghe bậc config of a Today block: level (`mode`), key mode (`keyMode` → `mode`), minorScale,
+ * degrees, keys (+ adaptive).
+ */
+export function earDegreeConfigFromBlock(
+  block: BlockConfig<'earDegree'>,
+  defaults: EarDegreeConfig,
+): EarDegreeConfig {
+  const mode = block.keyMode ?? 'major';
+  return {
+    ...defaults,
+    level: block.mode,
+    mode,
+    degrees: block.degrees.filter(isDegree),
+    adaptive: true,
+    ...(block.keys && { keys: [...block.keys] }),
+    ...(mode === 'minor' && block.minorScale && { minorScale: block.minorScale }),
+  };
+}
+
+/** Đố vòng config of a Today block: progressionIds, answerMode, keys, modes (+ adaptive). */
+export function progressionQuizConfigFromBlock(
+  block: BlockConfig<'progressionQuiz'>,
+  defaults: ProgressionQuizConfig,
+): ProgressionQuizConfig {
+  return {
+    ...defaults,
+    progressionIds: [...block.progressionIds],
+    answerMode: block.answerMode,
+    adaptive: true,
+    ...(block.keys && { keys: [...block.keys] }),
+    ...(block.modes && { modes: [...block.modes] }),
+  };
+}
+
+/** Đàn lại giai điệu options of a Today block: levels, keys, rhythm (+ adaptive). */
+export function melodyEchoOptionsFromBlock(
+  block: BlockConfig<'melodyEcho'>,
+): Pick<MelodyEchoOptions, 'levels' | 'keys' | 'rhythm' | 'adaptive'> {
+  return {
+    levels: [...block.levels],
+    adaptive: true,
+    ...(block.keys && { keys: [...block.keys] }),
+    ...(block.rhythm && block.rhythm.length > 0 && { rhythm: [...block.rhythm] }),
+  };
 }

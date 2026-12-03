@@ -156,6 +156,23 @@ export function ProgressionQuizRaw() {
           ))}
         </fieldset>
         <fieldset disabled={running}>
+          <legend>{strings.minor.modesLabel}</legend>
+          {(['major', 'minor'] as const).map((m) => {
+            const modes =
+              config.modes && config.modes.length > 0 ? config.modes : ['major' as const];
+            return (
+              <label key={m}>
+                <input
+                  type="checkbox"
+                  checked={modes.includes(m)}
+                  onChange={() => setConfig({ ...config, modes: toggle(modes, m) })}
+                />
+                {m === 'minor' ? strings.minor.minorKey : strings.minor.majorKey}
+              </label>
+            );
+          })}
+        </fieldset>
+        <fieldset disabled={running}>
           <legend>{strings.quiz.progressionsLabel}</legend>
           {QUIZABLE_PROGRESSIONS.map((p) => (
             <label key={p.id}>

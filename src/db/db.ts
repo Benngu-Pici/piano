@@ -79,6 +79,11 @@ export interface SessionRow {
   endedAt: number | null;
   config: JsonObject;
   stats: SessionStats | null;
+  /**
+   * Optional feature summary written at the end (T-125/T-126), e.g. `{ touch: {...},
+   * sequence: {...} }`. Not indexed → no schema version needed; absent on older rows.
+   */
+  summary?: JsonObject;
 }
 
 export interface PracticeLogRow {
@@ -291,6 +296,8 @@ export interface EndSessionOptions {
   logMinutes?: boolean;
   /** Sessions longer than this are capped when logged (default 120 min, e.g. tab left open). */
   maxMinutes?: number;
+  /** Feature summary stored on the row (`SessionRow.summary`, T-126). */
+  summary?: JsonObject;
 }
 
 /**
@@ -307,7 +314,10 @@ export async function endSession(
   return database.transaction('rw', database.sessions, database.practiceLog, async () => {
     const s = await database.sessions.get(id);
     if (!s) return 0;
-    await database.sessions.update(id, { endedAt, stats });
+    await database.sessions.update(
+      id,
+      opts.summary === undefined ? { endedAt, stats } : { endedAt, stats, summary: opts.summary },
+    );
     if (opts.logMinutes === false) return 0;
     const minutes = Math.min(opts.maxMinutes ?? 120, Math.max(0, (endedAt - s.startedAt) / 60_000));
     if (minutes > 0) await addPracticeMinutes(minutes, s.feature, s.startedAt, database);

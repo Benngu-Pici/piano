@@ -6,6 +6,7 @@ import {
   type ChordCapture,
   type NoteBus,
 } from '@/io';
+import { progressions, type Progression } from '@/content';
 import { chordPitchClasses, matchesTarget } from '@/engine';
 import { getSettings, type InputSource } from '@/store/settings';
 import { createChromaHold, type ChromaFrameLike } from '../shared/chromaHold';
@@ -42,6 +43,29 @@ import {
   nextPrompt,
 } from './generator';
 import { failedFeedback, gradeChord, IDLE_FEEDBACK, isGradable } from './grading';
+import {
+  addVoiceLeading,
+  advanceChain,
+  chainChordOk,
+  chainPrompt,
+  EMPTY_SEQUENCE_STATS,
+  gradeChainChord,
+  initialChainState,
+  isValidSequenceConfig,
+  markWrongTry,
+  nextSequenceQuestion,
+  summarizeSequence,
+  type SequenceQuestion,
+  type SequenceStatsAcc,
+} from './sequence';
+import type { SequenceVoiceLeading } from './contract';
+import {
+  defaultTouchMonitor,
+  startTouchSession,
+  touchSummary,
+  type CreateTouchMonitor,
+  type TouchSession,
+} from '../shared/touch';
 
 /** Injectable dependencies (defaults = real app singletons). */
 export interface ChordDrillDeps extends ChordDrillOptions {
@@ -72,7 +96,14 @@ export interface ChordDrillDeps extends ChordDrillOptions {
   /** Leitner mastery storage. `null` disables it. Default: Dexie when `persistence` is not
    *  injected, else null (tests with a fake persistence do not touch IndexedDB). (T-103) */
   mastery?: MasteryStore | null;
+  /** Progression library for sequence mode (default content `progressions`). (T-125) */
+  library?: readonly Progression[];
+  /** Touch-quality monitor factory (default io createTouchQualityMonitor). (T-126) */
+  createTouchMonitor?: CreateTouchMonitor;
 }
+
+/** Chains need at least this many distinct pitch classes to be graded (triads and up). */
+const MIN_CHAIN_PITCH_CLASSES = 3;
 
 export interface ChordDrillController {
   getState(): ChordDrillState;
@@ -104,6 +135,14 @@ function configToJson(c: ChordDrillConfig): JsonObject {
     ...(c.checkpointWeek !== undefined && { checkpointWeek: c.checkpointWeek }),
     timeLimitMs: c.timeLimitMs ?? null,
     adaptive: c.adaptive ?? false,
+    ...(c.minorRoots !== undefined && { minorRoots: [...c.minorRoots] }),
+    ...(c.sequence !== undefined && {
+      sequence: {
+        length: c.sequence.length,
+        progressions: c.sequence.progressions ? [...c.sequence.progressions] : null,
+      },
+    }),
+    ...(c.touchQuality !== undefined && { touchQuality: c.touchQuality }),
   };
 }
 
@@ -138,6 +177,10 @@ export function createChordDrillController(
         ? dbMasteryStore
         : null,
   );
+  const library = deps.library ?? progressions;
+  const createTouchMonitor = deps.createTouchMonitor ?? defaultTouchMonitor;
+  const isInvalid = (c: ChordDrillConfig) =>
+    c.sequence !== undefined ? !isValidSequenceConfig(c, library) : drillCombos(c).length === 0;
   const modeOf = (src: InputSource): DrillGradingMode => (src === 'mic' ? 'chroma' : 'notes');
   const initialSource = getInputSource();
 
@@ -151,12 +194,15 @@ export function createChordDrillController(
     history: [],
     hintShown: false,
     progress: { current: 0, total: initialConfig.count ?? null },
-    invalidConfig: drillCombos(initialConfig).length === 0,
+    invalidConfig: isInvalid(initialConfig),
     storageError: false,
     config: initialConfig,
     inputSource: initialSource,
     gradingMode: modeOf(initialSource),
     inversionCheck: modeOf(initialSource) === 'notes',
+    sequence: null,
+    sequenceStats: null,
+    touch: null,
   };
 
   const set = (patch: Partial<ChordDrillState>) => {
@@ -184,6 +230,16 @@ export function createChordDrillController(
   let limitTimer: unknown = null;
   let capture: ChordCapture | null = null;
   let unsubscribe: (() => void) | null = null;
+  /* sequence mode (T-125) */
+  let chain: SequenceQuestion | null = null;
+  /** Notes of the previous correct chord of the chain (voice-leading reference). */
+  let chainPrevPlayed: number[] | null = null;
+  /** Graded tries on the chord expected now (per-chord try index). */
+  let chordTries = 0;
+  let chainShownAt = 0;
+  let seqAcc: SequenceStatsAcc = EMPTY_SEQUENCE_STATS;
+  /* touch quality (T-126) */
+  let touchSession: TouchSession | null = null;
   /** Mirror of the capture's key/pedal state, used only for early grading. */
   const pressed = new Set<number>();
   const sustained = new Set<number>();
@@ -258,7 +314,10 @@ export function createChordDrillController(
       const lowest = Math.min(...notes);
       for (const n of sustained) if (n < lowest) notes.push(n);
       if (notes.length < 3) return;
-      if (matchesTarget(notes, { symbol: p.symbol, inversion: p.inversion }).ok) c.flush();
+      const ok = state.sequence
+        ? chainChordOk(notes, p.symbol)
+        : matchesTarget(notes, { symbol: p.symbol, inversion: p.inversion }).ok;
+      if (ok) c.flush();
     });
   };
 
@@ -277,7 +336,7 @@ export function createChordDrillController(
   /** Leitner update for the prompt's first try (T-103): once per prompt, fire-and-forget. */
   let masteryDone = false;
   const recordMastery = (prompt: ChordDrillPrompt, ok: boolean) => {
-    if (masteryDone) return;
+    if (masteryDone || state.sequence) return;
     masteryDone = true;
     mastery.record(comboItem(prompt), ok, wallNow());
   };
@@ -308,7 +367,11 @@ export function createChordDrillController(
     promptWrongTries > 0 ? { kind: 'wrong', tries: 0 } : { kind, tries: 0 };
 
   /** Stores one try / skip / timeout as an attempt row and prepends it to the history. */
-  const record = (prompt: ChordDrillPrompt, feedback: ChordDrillFeedback) => {
+  const record = (
+    prompt: ChordDrillPrompt,
+    feedback: ChordDrillFeedback,
+    voiceLeading: SequenceVoiceLeading | null = null,
+  ) => {
     const at = wallNow();
     const item: ChordDrillHistoryItem = {
       promptId: prompt.id,
@@ -325,6 +388,27 @@ export function createChordDrillController(
     const tryIndex = feedback.tryIndex ?? promptTries;
     const sid = sessionId;
     const hinted = state.hintShown;
+    const seq = state.sequence;
+    const sequenceDetail: JsonObject | null = seq
+      ? {
+          chainId: seq.id,
+          index: seq.current,
+          length: seq.steps.length,
+          progressionId: seq.progressionId,
+          key: seq.keyDisplay,
+          mode: seq.mode,
+          voiceLeading: voiceLeading
+            ? {
+                verdict: voiceLeading.verdict,
+                kept: voiceLeading.keptCommonTones,
+                possible: voiceLeading.possibleCommonTones,
+                extraMovement: voiceLeading.extraMovement,
+                cost: voiceLeading.cost,
+                optimalCost: voiceLeading.optimalCost,
+              }
+            : null,
+        }
+      : null;
     queue.run((p) =>
       p.recordAttempt({
         feature: 'chordDrill',
@@ -347,6 +431,7 @@ export function createChordDrillController(
           promptId: prompt.id,
           tryIndex,
           firstTry: tryIndex === 0,
+          ...(sequenceDetail && { sequence: sequenceDetail }),
         },
       }),
     );
@@ -390,7 +475,29 @@ export function createChordDrillController(
     promptTries = 0;
     promptWrongTries = 0;
     shownAt = now();
-    set({ prompt, feedback: IDLE_FEEDBACK, hintShown: false });
+    chain = null;
+    set({ prompt, feedback: IDLE_FEEDBACK, hintShown: false, sequence: null });
+    armTimeLimit();
+  };
+
+  /** Shows a new chain (sequence mode): first chord current, time limit per chain. */
+  const showChain = (q: SequenceQuestion) => {
+    chain = q;
+    chainPrevPlayed = null;
+    resolved = false;
+    promptTries = 0;
+    promptWrongTries = 0;
+    chordTries = 0;
+    shownAt = now();
+    chainShownAt = shownAt;
+    const prevHint = state.sequence?.steps.at(-1)?.played ?? [];
+    const sequence = initialChainState(q, state.gradingMode === 'notes', prevHint);
+    set({
+      sequence,
+      prompt: chainPrompt(q, 0, sequence.hint),
+      feedback: IDLE_FEEDBACK,
+      hintShown: false,
+    });
     armTimeLimit();
   };
 
@@ -400,6 +507,16 @@ export function createChordDrillController(
     const total = state.config.count;
     if (total !== undefined && state.progress.current >= total) {
       finish();
+      return;
+    }
+    if (state.config.sequence) {
+      const q = nextSequenceQuestion(state.config, rng, chain, makeId, library);
+      if (!q) {
+        set({ invalidConfig: true });
+        finish();
+        return;
+      }
+      showChain(q);
       return;
     }
     const p = makePrompt(state.prompt);
@@ -426,15 +543,117 @@ export function createChordDrillController(
     }
     const sid = sessionId;
     sessionId = null;
+    const touch = touchSession?.stop() ?? null;
+    touchSession = null;
     if (sid) {
       const stats = summarize(acc);
       const endedAt = wallNow();
-      queue.run((p) => p.endSession(sid, stats, endedAt));
+      const summary: JsonObject = {
+        ...(touch && { touch: touchSummary(touch) }),
+        ...(state.config.sequence && { sequence: { ...summarizeSequence(seqAcc) } }),
+      };
+      const hasSummary = Object.keys(summary).length > 0;
+      queue.run((p) =>
+        hasSummary ? p.endSession(sid, stats, endedAt, summary) : p.endSession(sid, stats, endedAt),
+      );
     }
-    set({ status: summarize(acc).total === 0 ? 'idle' : 'finished' });
+    set({
+      status: summarize(acc).total === 0 ? 'idle' : 'finished',
+      ...(touch && { touch }),
+    });
+  };
+
+  /** A chord of the chain was right (notes or mic): next chord, or the chain is complete. */
+  const chainCorrect = (
+    feedbackIn: ChordDrillFeedback,
+    played: readonly number[],
+    voiceLeading: SequenceVoiceLeading | null,
+  ) => {
+    const p = state.prompt;
+    const s = state.sequence;
+    const q = chain;
+    if (!p || !s || !q) return;
+    const tryIndex = chordTries++;
+    const step = s.steps[s.current];
+    const feedback: ChordDrillFeedback = {
+      ...feedbackIn,
+      tryIndex,
+      wrongTries: step?.wrongTries ?? 0,
+      scoredCorrect: false,
+    };
+    const history = record(p, feedback, voiceLeading);
+    if (voiceLeading) seqAcc = addVoiceLeading(seqAcc, voiceLeading);
+    const sequenceStats = summarizeSequence(seqAcc);
+    const sequence = advanceChain(s, played, voiceLeading);
+    if (played.length > 0) chainPrevPlayed = [...played];
+    if (!sequence.complete) {
+      acc = { ...acc, tries: acc.tries + 1 };
+      chordTries = 0;
+      shownAt = now();
+      set({
+        sequence,
+        sequenceStats,
+        prompt: chainPrompt(q, sequence.current, sequence.hint),
+        feedback,
+        history,
+        hintShown: false,
+        score: summarize(acc),
+      });
+      return;
+    }
+    resolved = true;
+    if (limitTimer !== null) clearTimer(limitTimer);
+    limitTimer = null;
+    const firstTry = promptWrongTries === 0;
+    const chainMs = Math.max(0, Math.round(now() - chainShownAt));
+    scorePrompt(firstTry ? { kind: 'correct', reactionMs: chainMs } : { kind: 'wrong', tries: 1 });
+    set({
+      sequence,
+      sequenceStats,
+      feedback: { ...feedback, scoredCorrect: firstTry },
+      history,
+      score: summarize(acc),
+      streak: acc.streak,
+      progress: { ...state.progress, current: state.progress.current + 1 },
+    });
+    scheduleAdvance();
+  };
+
+  /** Sequence mode: grades notes as the chord expected now (T-125). */
+  const gradeChainNotes = (notes: readonly number[], reactionMs: number) => {
+    const p = state.prompt;
+    const s = state.sequence;
+    if (state.status !== 'running' || !p || !s || resolved || s.complete) return;
+    if (new Set(notes.map((n) => ((n % 12) + 12) % 12)).size < MIN_CHAIN_PITCH_CLASSES) return;
+    const g = gradeChainChord(
+      p.symbol,
+      notes,
+      s.smoothnessGraded ? chainPrevPlayed : null,
+      Math.round(reactionMs),
+    );
+    if (g.feedback.status === 'correct') {
+      chainCorrect(g.feedback, g.feedback.played, g.voiceLeading);
+      return;
+    }
+    const tryIndex = chordTries++;
+    promptWrongTries++;
+    const sequence = markWrongTry(s);
+    const feedback: ChordDrillFeedback = {
+      ...g.feedback,
+      tryIndex,
+      wrongTries: sequence.steps[sequence.current]?.wrongTries ?? 1,
+      scoredCorrect: false,
+    };
+    const history = record(p, feedback);
+    acc = applyWrongTry(acc);
+    set({ sequence, feedback, history, score: summarize(acc), streak: acc.streak });
   };
 
   const gradeNotes = (notes: readonly number[], reactionMs: number) => {
+    if (state.sequence) {
+      gradeChainNotes(notes, reactionMs);
+      return;
+    }
     const p = state.prompt;
     if (state.status !== 'running' || !p || resolved) return;
     if (!isGradable(notes)) return;
@@ -478,6 +697,15 @@ export function createChordDrillController(
   const gradeChroma = (reactionMs: number) => {
     const p = state.prompt;
     if (state.status !== 'running' || !p || resolved) return;
+    if (state.sequence) {
+      if (state.sequence.complete) return;
+      chainCorrect(
+        { ...IDLE_FEEDBACK, status: 'correct', reason: 'ok', reactionMs: Math.round(reactionMs) },
+        [],
+        null,
+      );
+      return;
+    }
     const tryIndex = promptTries++;
     recordMastery(p, true);
     const feedback: ChordDrillFeedback = {
@@ -521,12 +749,18 @@ export function createChordDrillController(
     const sid = makeId();
     const source = getInputSource();
     if (source !== state.inputSource) setSource(source);
-    if (state.config.adaptive === true) mastery.load();
-    const first = makePrompt(null);
-    if (!first) {
+    const sequenceMode = state.config.sequence !== undefined;
+    if (state.config.adaptive === true && !sequenceMode) mastery.load();
+    const firstChain = sequenceMode
+      ? nextSequenceQuestion(state.config, rng, null, makeId, library)
+      : null;
+    const first = sequenceMode ? null : makePrompt(null);
+    if (sequenceMode ? !firstChain : !first) {
       set({ invalidConfig: true });
       return;
     }
+    chain = null;
+    seqAcc = EMPTY_SEQUENCE_STATS;
     acc = EMPTY_SCORE;
     sessionId = sid;
     const startedAt = wallNow();
@@ -540,8 +774,16 @@ export function createChordDrillController(
       history: [],
       invalidConfig: false,
       progress: { current: 0, total: state.config.count ?? null },
+      sequence: null,
+      sequenceStats: sequenceMode ? summarizeSequence(seqAcc) : null,
+      touch: null,
     });
-    showPrompt(first);
+    // T-126: touch quality only from a real MIDI keyboard
+    if (state.config.touchQuality === true && state.inputSource === 'midi') {
+      touchSession = startTouchSession((touch) => set({ touch }), bus, createTouchMonitor);
+    }
+    if (firstChain) showChain(firstChain);
+    else if (first) showPrompt(first);
   };
 
   const skip = () => {
@@ -590,7 +832,7 @@ export function createChordDrillController(
     setConfig(config) {
       set({
         config,
-        invalidConfig: drillCombos(config).length === 0,
+        invalidConfig: isInvalid(config),
         progress: { ...state.progress, total: config.count ?? null },
       });
     },

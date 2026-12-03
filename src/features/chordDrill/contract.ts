@@ -10,11 +10,27 @@
  * wrong / total` count prompts; `score.tries` counts graded tries.
  */
 import type { ChordQuality, KeyName } from '@/content';
-import type { MatchReason } from '@/engine';
+import type { Key, MatchReason, VoiceLeadingVerdict } from '@/engine';
+import type { TouchSnapshot } from '@/io';
 import type { InputSource } from '@/store/settings';
 import type { ScoreSummary } from '../shared/score';
 
-export type { ChordQuality, InputSource, KeyName, ScoreSummary };
+export type { ChordQuality, InputSource, Key, KeyName, ScoreSummary, TouchSnapshot };
+export type { VoiceLeadingVerdict };
+
+/** Major or minor key (T-125). */
+export type DrillKeyMode = 'major' | 'minor';
+
+/**
+ * T-125 "Nối hợp âm" (sequence mode): every question is a chain of `length` chords cut from a
+ * content progression (major or minor), played one after the other in any inversion.
+ */
+export interface ChordSequenceConfig {
+  /** Chords per question (a shorter progression is used whole). */
+  length: 2 | 3 | 4;
+  /** Content progression ids the chains come from (major and/or minor); omitted / empty = all. */
+  progressions?: string[];
+}
 
 /** 0 = root position, 1..3 = inversion. */
 export type DrillInversion = 0 | 1 | 2 | 3;
@@ -45,6 +61,24 @@ export interface ChordDrillConfig {
    * to true. Mastery (`chord:<key>:<quality>:<inv>`) is recorded after every prompt either way.
    */
   adaptive?: boolean;
+  /**
+   * T-125: roots of minor-family chords (`minor`, `m7`), e.g. the relative minors of `keys`
+   * (C → A, G → E…). Omitted = `keys` for every quality. In sequence mode: tonics of minor
+   * progressions (omitted = `keys`).
+   */
+  minorRoots?: KeyName[];
+  /**
+   * T-125: sequence mode ("Nối hợp âm"). When set, `qualities` / `inversions` / `adaptive` are
+   * ignored: prompts are chains of chords (see {@link ChordSequenceState}); major progressions use
+   * a tonic from `keys`, minor ones from `minorRoots ?? keys`.
+   */
+  sequence?: ChordSequenceConfig;
+  /**
+   * T-126: analyse touch quality (hand balance, muddy low voicings, pedal changes) while the
+   * session runs — MIDI input only. Snapshot in {@link ChordDrillState.touch}, summary stored in
+   * the session row (`summary.touch`).
+   */
+  touchQuality?: boolean;
 }
 
 /**
@@ -158,6 +192,98 @@ export interface ChordDrillState {
    * should show a note (and may hide the inversion picker). (T-106)
    */
   inversionCheck: boolean;
+  /**
+   * T-125: the current chain in sequence mode (`config.sequence`), null otherwise. In sequence
+   * mode `prompt` is the chord expected NOW (`symbol` / `display` exact, any inversion accepted,
+   * `targetMidi` = the suggested voicing, `root` / `quality` approximate — show `sequence` for the
+   * chain) and `feedback` is the latest try on that chord. Score / streak / progress count chains:
+   * a chain is correct only when every chord was right on its first try.
+   */
+  sequence: ChordSequenceState | null;
+  /** T-125: smoothness totals of the session (sequence mode, MIDI/keyboard only); null otherwise. */
+  sequenceStats: ChordSequenceStats | null;
+  /**
+   * T-126: latest touch-quality snapshot (config.touchQuality + MIDI input), updated at most ~4×/s
+   * while running; kept after the session ends; null when disabled / no MIDI.
+   */
+  touch: TouchSnapshot | null;
+}
+
+/** T-125: smoothness of one chord change (chords 2..n of a chain, notes input only). */
+export interface SequenceVoiceLeading {
+  /** 'smooth' | 'ok' | 'jumpy' (engine gradeVoiceLeading, right hand only). */
+  verdict: VoiceLeadingVerdict;
+  /** Common tones held at the same key by the right hand. */
+  keptCommonTones: number;
+  /** Common tones that could have been held. Show "giữ {kept}/{possible} nốt chung". */
+  possibleCommonTones: number;
+  /** Semitones moved beyond the smoothest voicing (0 = optimal). */
+  extraMovement: number;
+  /** Right-hand movement played / of the optimal voicing (semitones). */
+  cost: number;
+  optimalCost: number;
+  /** Smoothest right-hand voicing from the previous chord (optimalNextVoicing), ascending. */
+  suggestion: number[];
+  /** Display names of `suggestion` (e.g. ['G4', 'B4', 'D5']). */
+  suggestionNames: string[];
+}
+
+/** T-125: one chord of a chain. */
+export interface ChordSequenceStep {
+  /** Content token: degree ('6m') for major progressions, minor Roman ('VI') for minor ones. */
+  token: string;
+  /** Engine symbol (ASCII), e.g. 'F#m'. */
+  symbol: string;
+  /** Display symbol with ♭/♯. */
+  display: string;
+  /** 'current' = expected now; 'correct' = done. */
+  status: 'pending' | 'current' | 'correct';
+  /** Wrong tries on this chord (any > 0 → the chain is wrong). */
+  wrongTries: number;
+  /** Notes of the correct try (ascending); [] until done / from the mic. */
+  played: number[];
+  /** Smoothness vs the previous chord; null for the first chord, mic input or until done. */
+  voiceLeading: SequenceVoiceLeading | null;
+}
+
+/** T-125: the chain on screen in sequence mode. */
+export interface ChordSequenceState {
+  /** Unique per chain. */
+  id: string;
+  progressionId: string;
+  /** Content progression name / label (e.g. 'Vòng 1–5–6–4', '1–5–6–4' or 'i–VI–III–VII'). */
+  progressionName: string;
+  progressionLabel: string;
+  mode: DrillKeyMode;
+  key: Key;
+  /** E.g. 'G', 'F♯m'. */
+  keyDisplay: string;
+  steps: ChordSequenceStep[];
+  /** Index of the chord expected now; `steps.length` once the chain is complete. */
+  current: number;
+  /** True once every chord was played. */
+  complete: boolean;
+  /**
+   * "Gợi ý thế bấm": smoothest right-hand voicing for the chord expected now, from the right hand
+   * just played (or, for the first chord / mic, from the previous suggestion). [] when complete.
+   */
+  hint: number[];
+  hintNames: string[];
+  /** False with the mic (chroma): only the chord is checked, smoothness is not graded. */
+  smoothnessGraded: boolean;
+}
+
+/** T-125: session totals of graded chord changes (sequence mode). */
+export interface ChordSequenceStats {
+  /** Chord changes graded for smoothness. */
+  changes: number;
+  smooth: number;
+  ok: number;
+  jumpy: number;
+  /** Mean extraMovement over graded changes (semitones), null when none. */
+  avgExtraMovement: number | null;
+  /** Σ kept / Σ possible common tones, null when nothing could be kept. */
+  keptRatio: number | null;
 }
 
 /** Hook return value: state + actions. */

@@ -94,6 +94,16 @@ describe('db', () => {
     });
   });
 
+  it('stores an optional feature summary on the session (T-126)', async () => {
+    const id = await startSession({ feature: 'chordDrill', config: {}, startedAt: 0 });
+    const summary = { touch: { notes: 12, lhTooHeavy: false }, sequence: { changes: 3 } };
+    await endSession(id, STATS, { endedAt: 60_000, logMinutes: false, summary });
+    expect(await db.sessions.get(id)).toMatchObject({ stats: STATS, summary });
+    const id2 = await startSession({ feature: 'chordDrill', config: {}, startedAt: 0 });
+    await endSession(id2, STATS, { endedAt: 60_000, logMinutes: false });
+    expect((await db.sessions.get(id2))?.summary).toBeUndefined();
+  });
+
   it('caps runaway sessions and can skip logging', async () => {
     const id = await startSession({ feature: 'chordDrill', config: {}, startedAt: 0 });
     expect(await endSession(id, STATS, { endedAt: 10 * 3_600_000 })).toBe(120);

@@ -109,6 +109,32 @@ export function EarDegreeRaw() {
           </p>
         </fieldset>
         <fieldset disabled={running}>
+          <legend>{strings.minor.keyMode}</legend>
+          {(['major', 'minor'] as const).map((m) => (
+            <label key={m}>
+              <input
+                type="radio"
+                name="ear-key-mode"
+                checked={config.mode === m}
+                onChange={() => setConfig({ ...config, mode: m })}
+              />
+              {m === 'minor' ? strings.minor.minorKey : strings.minor.majorKey}
+            </label>
+          ))}
+          {config.mode === 'minor' &&
+            (['natural', 'harmonic'] as const).map((sc) => (
+              <label key={sc}>
+                <input
+                  type="radio"
+                  name="ear-minor-scale"
+                  checked={(config.minorScale ?? 'natural') === sc}
+                  onChange={() => setConfig({ ...config, minorScale: sc })}
+                />
+                {strings.minor[sc]}
+              </label>
+            ))}
+        </fieldset>
+        <fieldset disabled={running}>
           <legend>{strings.ear.keysPool}</legend>
           {KEY_NAMES.map((k) => (
             <label key={k}>
@@ -176,6 +202,7 @@ export function EarDegreeRaw() {
             {prompt.keyChanged && ear.phase === 'listening' && (
               <p>{t(strings.ear.keyChanged, { key: prompt.keyDisplay })}</p>
             )}
+            {prompt.mode === 'minor' && ear.cadencePlaying && <p>{strings.minor.cadenceHint}</p>}
             <p data-testid="ear-status" style={{ fontSize: 48 }}>
               {ear.cadencePlaying
                 ? strings.ear.playingCadence

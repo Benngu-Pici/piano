@@ -56,16 +56,38 @@ export interface DrillCombo {
   inversion: DrillInversion;
 }
 
-/** Every (root, quality, inversion) the config can produce (deduplicated). */
+/** Qualities with a minor third whose roots come from `config.minorRoots` (T-125). */
+export const MINOR_FAMILY_QUALITIES: readonly ChordQuality[] = ['minor', 'm7'];
+
+/** Roots used for `quality`: `minorRoots` for minor / m7 when given, else `keys`. */
+export function rootsFor(
+  config: Pick<ChordDrillConfig, 'keys' | 'minorRoots'>,
+  quality: ChordQuality,
+): KeyName[] {
+  const roots =
+    MINOR_FAMILY_QUALITIES.includes(quality) && config.minorRoots !== undefined
+      ? config.minorRoots
+      : config.keys;
+  return [...new Set(roots)];
+}
+
+/**
+ * Every (root, quality, inversion) the config can produce (deduplicated). Minor-family chords
+ * (minor, m7) take their roots from `minorRoots` when it is set (T-125), e.g. keys C G F D B♭ A
+ * + minorRoots A E D B G F♯ → Am Em Dm Bm Gm F♯m (not Cm Gm Fm…).
+ */
 export function drillCombos(config: ChordDrillConfig): DrillCombo[] {
   const out: DrillCombo[] = [];
-  const keys = [...new Set(config.keys)];
   const qualities = [...new Set(config.qualities)];
   if (config.inversions.length === 0) return out;
-  for (const root of keys)
-    for (const quality of qualities)
+  // root-major order (stable prompt order for seeded tests); minorRoots extend the root list
+  const roots = [...new Set([...config.keys, ...(config.minorRoots ?? [])])];
+  for (const root of roots)
+    for (const quality of qualities) {
+      if (!rootsFor(config, quality).includes(root)) continue;
       for (const inversion of inversionsFor(quality, config.inversions))
         out.push({ root, quality, inversion });
+    }
   return out;
 }
 

@@ -15,6 +15,9 @@ import type { ScoreSummary } from '../shared/score';
 
 export type { InputSource, Key, KeyName, ScoreSummary };
 
+/** Key mode of a progression (content `Progression.mode`, default major). (T-125) */
+export type QuizKeyMode = 'major' | 'minor';
+
 /** `choice` = pick the progression; `play` = play its chords back on MIDI (any inversion). */
 export type QuizAnswerMode = 'choice' | 'play';
 
@@ -24,8 +27,16 @@ export interface ProgressionQuizConfig {
    * omitted = every quizable progression. Needs ≥ 2 usable ids (strings.quiz.chooseAtLeastTwo).
    */
   progressionIds: string[];
-  /** Key pool (major); a new random key is drawn every question. Must not be empty. */
+  /**
+   * Key pool; a new random key is drawn every question. Must not be empty. Minor progressions use
+   * the same names as MINOR tonics (A = A minor; D♭ / A♭ spelled C♯ / G♯ minor). (T-125)
+   */
   keys: KeyName[];
+  /**
+   * T-125: modes of the progressions asked; omitted / empty = ['major'] (minor `pm-*`
+   * progressions are skipped). Filters `progressionIds`.
+   */
+  modes?: QuizKeyMode[];
   answerMode: QuizAnswerMode;
   /** Playback tempo (default 80). */
   bpm: number;
@@ -61,12 +72,14 @@ export interface ProgressionQuizPrompt {
   /** Unique per question. */
   id: string;
   progressionId: string;
+  /** T-125: mode of the progression (= key.mode). */
+  mode: QuizKeyMode;
   key: Key;
   /** Key with ♭/♯, e.g. 'E♭'. */
   keyDisplay: string;
   /** True when the key differs from the previous question's. */
   keyChanged: boolean;
-  /** Content degree tokens, e.g. ['1', '5', '6m', '4']. */
+  /** Content tokens: degrees ['1', '5', '6m', '4'], or minor Roman ['i', 'VI', 'III', 'VII']. */
   degrees: string[];
   /** Chord symbols in the key (ASCII), e.g. ['Eb', 'Bb', 'Cm', 'Ab']. */
   chords: string[];

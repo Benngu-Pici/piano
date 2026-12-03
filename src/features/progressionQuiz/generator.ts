@@ -1,14 +1,23 @@
-import { KEY_NAMES, progressions, type KeyName, type Progression } from '@/content';
+import {
+  KEY_NAMES,
+  progressionMode,
+  progressions,
+  type KeyName,
+  type Progression,
+} from '@/content';
 import {
   matchesTarget,
+  minorProgressionInKey,
   pitchClass,
   prettyChord,
   prettyKey,
   progressionInKey,
   randomKey,
+  standardKey,
   type Key,
 } from '@/engine';
 import type {
+  QuizKeyMode,
   ProgressionQuizConfig,
   ProgressionQuizOption,
   ProgressionQuizPrompt,
@@ -37,15 +46,36 @@ export function defaultProgressionQuizConfig(
   };
 }
 
-/** Usable progressions of a config: quizable ones among `progressionIds` (empty = all). */
+/** Modes asked by a config (omitted / empty = major only). */
+export function quizModes(config: Pick<ProgressionQuizConfig, 'modes'>): QuizKeyMode[] {
+  return config.modes && config.modes.length > 0 ? [...new Set(config.modes)] : ['major'];
+}
+
+/**
+ * Usable progressions of a config: quizable ones among `progressionIds` (empty = all) whose mode
+ * is in `modes` (default major only).
+ */
 export function quizPool(
-  config: Pick<ProgressionQuizConfig, 'progressionIds'>,
+  config: Pick<ProgressionQuizConfig, 'progressionIds' | 'modes'>,
   library: readonly Progression[] = progressions,
 ): Progression[] {
-  const quizable = library.filter((p) => p.quizable);
+  const modes = quizModes(config);
+  const quizable = library.filter((p) => p.quizable && modes.includes(progressionMode(p)));
   if (config.progressionIds.length === 0) return quizable;
   const ids = new Set(config.progressionIds);
   return quizable.filter((p) => ids.has(p.id));
+}
+
+/** Key of a pool name for a progression mode (minor: conventional spelling). */
+export function quizKey(name: KeyName, mode: QuizKeyMode): Key {
+  return mode === 'minor' ? standardKey(pitchClass(name), 'minor') : { tonic: name, mode };
+}
+
+/** Chord symbols of a progression in a key (major degrees / minor Roman tokens). */
+export function progressionChords(p: Progression, key: Key): string[] {
+  return progressionMode(p) === 'minor'
+    ? minorProgressionInKey(p.degrees, key)
+    : progressionInKey(p.degrees, key);
 }
 
 /** True when the config can produce a question (≥ 2 progressions, ≥ 1 key). */
@@ -97,15 +127,16 @@ export function buildOptions(
     return true;
   });
   const len = correct.degrees.length;
-  const same = shuffle(
-    candidates.filter((p) => p.degrees.length === len),
-    rng,
-  );
-  const other = shuffle(
-    candidates.filter((p) => p.degrees.length !== len),
-    rng,
-  );
-  const distractors = [...same, ...other].slice(0, want);
+  const mode = progressionMode(correct);
+  // same mode first (a lone minor option would give the answer away), then same length
+  const rank = (p: Progression) =>
+    (progressionMode(p) === mode ? 0 : 2) + (p.degrees.length === len ? 0 : 1);
+  const shuffled = shuffle(candidates, rng);
+  const distractors = shuffled
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i)
+    .map((x) => x.p)
+    .slice(0, want);
   const options = distractors.map(toOption);
   const correctIndex = pickIndex(options.length + 1, rng);
   options.splice(correctIndex, 0, toOption(correct));
@@ -135,14 +166,16 @@ export function nextQuizPrompt(
   const choices = fresh.length > 0 ? fresh : pool;
   const progression = pickProgression?.(choices) ?? choices[pickIndex(choices.length, rng)];
   if (!progression) return null;
-  const keyPool = config.keys.map((k) => ({ tonic: k, mode: 'major' }) satisfies Key);
+  const mode = progressionMode(progression);
+  const keyPool = config.keys.map((k) => quizKey(k, mode));
   const key = randomKey(keyPool, rng, prev ? { exclude: prev.key } : {});
-  const chords = progressionInKey(progression.degrees, key);
+  const chords = progressionChords(progression, key);
   const { options, correctIndex } = buildOptions(progression, pool, config.choicesCount, rng);
   const { voicings, bassLine } = voiceQuizProgression(chords, { bass: config.playBass });
   return {
     id: makeId(),
     progressionId: progression.id,
+    mode,
     key,
     keyDisplay: prettyKey(key),
     keyChanged: !prev || pitchClass(prev.key.tonic) !== pitchClass(key.tonic),

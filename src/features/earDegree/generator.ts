@@ -4,17 +4,27 @@ import {
   degreeNote,
   degreeToChord,
   midiToNoteName,
+  minorCadence,
+  minorRomanToChord,
   mod12,
   pitchClass,
   prettyChord,
   prettyKey,
   prettyNote,
+  progressionInKey,
   randomKey,
   scaleDegreeOf,
+  standardKey,
   type DegreeNumber,
   type Key,
 } from '@/engine';
-import type { EarDegreeConfig, EarDegreePrompt, EarLevel, MidiRange } from './contract';
+import type {
+  EarDegreeConfig,
+  EarDegreePrompt,
+  EarLevel,
+  EarMinorScale,
+  MidiRange,
+} from './contract';
 
 export const ALL_DEGREES: readonly DegreeNumber[] = [1, 2, 3, 4, 5, 6, 7];
 
@@ -42,6 +52,38 @@ export function defaultEarDegreeConfig(
   };
 }
 
+/** Key of a pool name in a mode (minor: conventional spelling, D♭ → C♯ minor). */
+export function earKey(name: KeyName, mode: 'major' | 'minor'): Key {
+  return mode === 'minor' ? standardKey(pitchClass(name), 'minor') : { tonic: name, mode };
+}
+
+/** Alteration of `degree` vs the key's (natural) scale: +1 for ♯7 in harmonic minor. */
+export function degreeAlter(key: Key, degree: DegreeNumber, minorScale: EarMinorScale): 0 | 1 {
+  return key.mode === 'minor' && minorScale === 'harmonic' && degree === 7 ? 1 : 0;
+}
+
+/** Display label of an expected degree ('5', '♯7'). */
+export function degreeLabel(key: Key, degree: DegreeNumber, minorScale: EarMinorScale): string {
+  return `${degreeAlter(key, degree, minorScale) === 1 ? '♯' : ''}${degree}`;
+}
+
+/** Minor-key Roman tokens of the diatonic triads (chord level). */
+const MINOR_TRIADS: Readonly<Record<EarMinorScale, readonly string[]>> = {
+  natural: ['i', 'ii°', 'III', 'iv', 'v', 'VI', 'VII'],
+  harmonic: ['i', 'ii°', 'III', 'iv', 'V', 'VI', '♯vii°'],
+};
+
+/** Triad symbol of a degree (minor keys: natural / harmonic minor). */
+export function degreeTriad(key: Key, degree: DegreeNumber, minorScale: EarMinorScale): string {
+  if (key.mode !== 'minor') return degreeToChord(String(degree), key);
+  return minorRomanToChord(MINOR_TRIADS[minorScale][degree - 1] ?? 'i', key);
+}
+
+/** Cadence chords that establish the key: I–IV–V–I (major) or i–iv–V7–i (minor). */
+export function cadenceChords(key: Key): string[] {
+  return key.mode === 'minor' ? minorCadence(key) : progressionInKey(['1', '4', '5', '1'], key);
+}
+
 const pick = <T>(items: readonly T[], rng: () => number): T | undefined =>
   items[Math.min(items.length - 1, Math.max(0, Math.floor(rng() * items.length)))];
 
@@ -54,8 +96,9 @@ export function placeDegree(
   degree: DegreeNumber,
   range: MidiRange,
   rng: () => number,
+  alter: 0 | 1 = 0,
 ): number {
-  const pc = pitchClass(degreeNote(key, degree));
+  const pc = mod12(pitchClass(degreeNote(key, degree)) + alter);
   const fits: number[] = [];
   for (let m = range.low; m <= range.high; m++) if (mod12(m) === pc) fits.push(m);
   const chosen = pick(fits, rng);
@@ -71,11 +114,13 @@ export function buildTarget(
   level: EarLevel,
   range: MidiRange,
   rng: () => number,
+  minorScale: EarMinorScale = 'natural',
 ): { targetMidi: number[]; targetLabel: string } {
-  const root = placeDegree(key, degree, range, rng);
+  const alter = level === 'chord' ? 0 : degreeAlter(key, degree, minorScale);
+  const root = placeDegree(key, degree, range, rng, alter);
   if (level !== 'chord')
     return { targetMidi: [root], targetLabel: prettyNote(midiToNoteName(root, key)) };
-  const symbol = degreeToChord(String(degree), key);
+  const symbol = degreeTriad(key, degree, minorScale);
   const triad = chordToMidi(symbol, 0, 4);
   const shift = root - Math.min(...triad);
   return { targetMidi: triad.map((n) => n + shift), targetLabel: prettyChord(symbol) };
@@ -112,7 +157,9 @@ export function nextEarPrompt(
 ): EarDegreePrompt | null {
   if (!isValidEarConfig(config)) return null;
   const every = Math.max(1, Math.floor(config.changeKeyEvery ?? 1));
-  const pool = config.keys.map((k) => ({ tonic: k, mode: config.mode }) satisfies Key);
+  const minorScale: EarMinorScale =
+    config.mode === 'minor' ? (config.minorScale ?? 'natural') : 'natural';
+  const pool = config.keys.map((k) => earKey(k, config.mode));
   const keepKey = prev !== null && index % every !== 0;
   let picked: KeyName | null = null;
   if (!keepKey && picker.key) {
@@ -125,19 +172,30 @@ export function nextEarPrompt(
   const key: Key = keepKey
     ? prev.key
     : picked !== null
-      ? { tonic: picked, mode: config.mode }
+      ? earKey(picked, config.mode)
       : randomKey(pool, rng, prev ? { exclude: prev.key } : {});
   const degrees = [...new Set(config.degrees ?? ALL_DEGREES)];
   const others = prev ? degrees.filter((d) => d !== prev.degree) : degrees;
   const candidates = others.length > 0 ? others : degrees;
   const degree = picker.degree?.(candidates) ?? pick(candidates, rng) ?? 1;
-  const { targetMidi, targetLabel } = buildTarget(key, degree, config.level, rangeOf(config), rng);
+  const { targetMidi, targetLabel } = buildTarget(
+    key,
+    degree,
+    config.level,
+    rangeOf(config),
+    rng,
+    minorScale,
+  );
   return {
     id: makeId(),
     key,
     keyDisplay: prettyKey(key),
     keyChanged: !prev || pitchClass(prev.key.tonic) !== pitchClass(key.tonic),
     level: config.level,
+    mode: key.mode,
+    minorScale,
+    degreeLabel: degreeLabel(key, degree, minorScale),
+    cadence: cadenceChords(key).map(prettyChord),
     targetMidi,
     degree,
     answerDegree: degree,
@@ -152,13 +210,41 @@ export interface DegreeAnswer {
   label: string;
 }
 
-/** Degree of a played MIDI note (any octave) in the prompt's key. */
-export function answerFromMidi(midi: number, key: Key): DegreeAnswer | null {
-  const d = scaleDegreeOf(midi, key);
+/**
+ * Degree of a played MIDI note (any octave) in the prompt's key (minor keys: counted from the
+ * minor tonic against natural minor; label '#7' for the leading tone).
+ */
+export function answerFromMidi(
+  midi: number,
+  key: Key,
+  minorScale: EarMinorScale = 'natural',
+): DegreeAnswer | null {
+  const d = scaleDegreeOf(midi, key, { minorScale });
   return d ? { degree: d.degree, alter: d.alter, label: d.label } : null;
 }
 
-/** Correct only for the expected degree played/answered diatonically. */
-export function isCorrectAnswer(prompt: Pick<EarDegreePrompt, 'answerDegree'>, a: DegreeAnswer) {
-  return a.alter === 0 && a.degree === prompt.answerDegree;
+/** Answer from a degree button: the degree as used by the key/scale (harmonic minor 7 → ♯7). */
+export function answerFromButton(
+  degree: DegreeNumber,
+  key: Key,
+  minorScale: EarMinorScale = 'natural',
+): DegreeAnswer {
+  const alter = degreeAlter(key, degree, minorScale);
+  return { degree, alter, label: `${alter === 1 ? '#' : ''}${degree}` };
+}
+
+/**
+ * Correct for the expected degree with the expected alteration (0, or +1 for ♯7 in harmonic
+ * minor). Prompts without `key` / `minorScale` (older callers) expect alteration 0.
+ */
+export function isCorrectAnswer(
+  prompt: Pick<EarDegreePrompt, 'answerDegree'> &
+    Partial<Pick<EarDegreePrompt, 'key' | 'minorScale'>>,
+  a: DegreeAnswer,
+) {
+  const expected =
+    prompt.key === undefined
+      ? 0
+      : degreeAlter(prompt.key, prompt.answerDegree, prompt.minorScale ?? 'natural');
+  return a.alter === expected && a.degree === prompt.answerDegree;
 }

@@ -109,6 +109,7 @@ function configToJson(c: ProgressionQuizConfig): JsonObject {
   return {
     progressionIds: [...c.progressionIds],
     keys: [...c.keys],
+    ...(c.modes !== undefined && { modes: [...c.modes] }),
     answerMode: c.answerMode,
     bpm: c.bpm,
     beatsPerChord: c.beatsPerChord,
@@ -333,6 +334,7 @@ export function createProgressionQuizController(
         prompt: {
           progressionId: prompt.progressionId,
           key: keyToString(prompt.key),
+          mode: prompt.mode,
           degrees: prompt.degrees,
           chords: prompt.chords,
         },

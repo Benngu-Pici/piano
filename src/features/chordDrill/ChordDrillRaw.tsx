@@ -4,7 +4,14 @@ import { prettyNote } from '@/engine';
 import { isKeyboardFallbackEnabled, midiToLabel, useMidiInput } from '@/io';
 import { useSettings } from '@/store/settings';
 import { hasModifier, isTypingTarget } from '../shared/keyboard';
-import type { ChordDrillApi, ChordDrillConfig, DrillInversion } from './contract';
+import { TouchQualityRaw } from '../shared/TouchQualityRaw';
+import type {
+  ChordDrillApi,
+  ChordDrillConfig,
+  ChordSequenceConfig,
+  ChordSequenceState,
+  DrillInversion,
+} from './contract';
 import { defaultChordDrillConfig } from './generator';
 import { feedbackMessage } from './messages';
 import { useChordDrill } from './useChordDrill';
@@ -12,6 +19,48 @@ import { useChordDrill } from './useChordDrill';
 const INVERSIONS: readonly DrillInversion[] = [0, 1, 2, 3];
 const COUNTS: readonly (number | undefined)[] = [10, 20, 50, undefined];
 const TIME_LIMITS: readonly (number | undefined)[] = [undefined, 3000, 5000, 10000];
+const SEQUENCE_LENGTHS: readonly (ChordSequenceConfig['length'] | undefined)[] = [
+  undefined,
+  2,
+  3,
+  4,
+];
+
+/** Unstyled "Nối hợp âm" chain (T-125): chords, current one, smoothness per change, hint. */
+function SequenceRaw({ seq, hintShown }: { seq: ChordSequenceState; hintShown: boolean }) {
+  const vl = strings.voiceLeading;
+  return (
+    <section aria-label={vl.title} data-testid="drill-sequence">
+      <p>
+        {seq.keyDisplay} · {seq.progressionLabel} ·{' '}
+        {t(vl.stepOf, {
+          current: Math.min(seq.current + 1, seq.steps.length),
+          total: seq.steps.length,
+        })}
+      </p>
+      <ol>
+        {seq.steps.map((step, i) => (
+          <li key={i} aria-current={step.status === 'current' ? 'step' : undefined}>
+            {step.status === 'correct' ? strings.feedback.correctIcon : ''} {step.display} (
+            {step.token})
+            {step.voiceLeading &&
+              ` · ${vl.verdict[step.voiceLeading.verdict]} · ${t(vl.keptCommon, {
+                kept: step.voiceLeading.keptCommonTones,
+                possible: step.voiceLeading.possibleCommonTones,
+              })} · ${t(vl.extraMotion, { n: step.voiceLeading.extraMovement })} · ${t(
+                vl.suggestionValue,
+                { voicing: step.voiceLeading.suggestion.map((n) => midiToLabel(n)).join(' ') },
+              )}`}
+          </li>
+        ))}
+      </ol>
+      {hintShown && seq.hint.length > 0 && (
+        <p>{t(vl.suggestionValue, { voicing: seq.hint.map((n) => midiToLabel(n)).join(' ') })}</p>
+      )}
+      {!seq.smoothnessGraded && <p>{strings.touch.midiOnlyHint}</p>}
+    </section>
+  );
+}
 
 function toggle<T>(list: readonly T[], item: T): T[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
@@ -164,6 +213,32 @@ export function ChordDrillRaw() {
             </label>
           ))}
         </fieldset>
+        <fieldset disabled={running}>
+          <legend>{strings.voiceLeading.lengthLabel}</legend>
+          {SEQUENCE_LENGTHS.map((n) => (
+            <label key={n ?? 'off'}>
+              <input
+                type="radio"
+                name="drill-sequence"
+                checked={config.sequence?.length === n}
+                onChange={() =>
+                  setConfig({ ...config, sequence: n === undefined ? undefined : { length: n } })
+                }
+              />
+              {n === undefined ? strings.common.off : t(strings.voiceLeading.lengthValue, { n })}
+            </label>
+          ))}
+          <p>{strings.voiceLeading.instruction}</p>
+        </fieldset>
+        <label>
+          <input
+            type="checkbox"
+            disabled={running}
+            checked={config.touchQuality === true}
+            onChange={(e) => setConfig({ ...config, touchQuality: e.target.checked })}
+          />
+          {strings.touch.title} ({strings.touch.midiOnly})
+        </label>
         {drill.invalidConfig && <p role="alert">{strings.drill.noSelection}</p>}
       </section>
 
@@ -182,7 +257,8 @@ export function ChordDrillRaw() {
               {prompt.display}
             </p>
             <p style={{ fontSize: 28 }}>{prompt.inversionLabel}</p>
-            {drill.hintShown && (
+            {drill.sequence && <SequenceRaw seq={drill.sequence} hintShown={drill.hintShown} />}
+            {drill.hintShown && !drill.sequence && (
               <p>
                 {strings.feedback.hintLabel}:{' '}
                 {t(strings.drill.hintText, { notes: prompt.noteNames.join(' ') })}
@@ -240,6 +316,7 @@ export function ChordDrillRaw() {
       </section>
 
       <HeldNotesLine />
+      <TouchQualityRaw touch={drill.touch} />
 
       {drill.history.length > 0 && (
         <ol>

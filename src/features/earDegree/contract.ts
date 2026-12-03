@@ -22,11 +22,26 @@ export interface MidiRange {
   high: number;
 }
 
+/** Minor scale used to number degrees in minor keys (T-125). */
+export type EarMinorScale = 'natural' | 'harmonic';
+
 export interface EarDegreeConfig {
-  /** Key pool; a random key is drawn from it (see `changeKeyEvery`). */
+  /**
+   * Key pool; a random key is drawn from it (see `changeKeyEvery`). With `mode: 'minor'` these are
+   * the MINOR tonics (A = A minor; D♭ / A♭ are spelled C♯ / G♯ minor).
+   */
   keys: KeyName[];
-  /** Only major in MVP. */
-  mode: 'major';
+  /**
+   * T-125: 'minor' → minor keys: the cadence is i–iv–V7–i (engine minorCadence) and degrees are
+   * counted from the minor tonic (natural minor; see `minorScale`). Content block field `keyMode`.
+   */
+  mode: 'major' | 'minor';
+  /**
+   * T-125, minor only (default 'natural'). 'harmonic': degree 7 is the leading tone ♯7 (G♯ in A
+   * minor) — targets use it, the "7" button means ♯7, and MIDI ♮7 is wrong. Chord level uses
+   * V and ♯vii° instead of v and VII.
+   */
+  minorScale?: EarMinorScale;
   level: EarLevel;
   /**
    * Where target notes are placed (for `chord`: the root). Default per level
@@ -60,6 +75,14 @@ export interface EarDegreePrompt {
   /** True when this question's key differs from the previous one (show strings.ear.keyChanged). */
   keyChanged: boolean;
   level: EarLevel;
+  /** T-125: key mode of this question (= key.mode). */
+  mode: 'major' | 'minor';
+  /** T-125: minor scale in use ('natural' for major keys). */
+  minorScale: EarMinorScale;
+  /** T-125: display label of the expected degree: '5', or '♯7' (harmonic minor leading tone). */
+  degreeLabel: string;
+  /** T-125: cadence chords (display, ♭/♯), e.g. ['Am', 'Dm', 'E7', 'Am'] or ['C', 'F', 'G', 'C']. */
+  cadence: string[];
   /** Notes played as the question (1 note, or 3 for `chord`), ascending. */
   targetMidi: number[];
   /** Degree of the target (note, or chord root). */
