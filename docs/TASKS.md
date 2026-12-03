@@ -30,9 +30,9 @@ Trạng thái: todo · in-progress · review · done · blocked
 ## S2 — F1 + F2 end-to-end (MVP)
 | ID | Task | Owner | Phụ thuộc | Trạng thái | Job AG | Ghi chú |
 |----|------|-------|-----------|------------|--------|---------|
-| T-050 | Dexie db + settings store (Zustand) | feature-dev | T-001 | todo | | |
-| T-051 | F1 useChordDrill + contract + màn hình thô | feature-dev | T-010, T-021, T-040, T-050 | todo | | |
-| T-052 | F2 useEarDegree + contract + màn hình thô | feature-dev | T-012, T-022, T-040, T-050 | todo | | |
+| T-050 | Dexie db + settings store (Zustand) | feature-dev | T-001 | done | | |
+| T-051 | F1 useChordDrill + contract + màn hình thô | feature-dev | T-010, T-021, T-040, T-050 | done | | |
+| T-052 | F2 useEarDegree + contract + màn hình thô | feature-dev | T-012, T-022, T-040, T-050 | done | | |
 | T-053 | Router + app shell (routes, phím tắt toàn app) | claude | T-051, T-052 | todo | | |
 | T-031 | Style trang Chord Drill + Nghe bậc + Kiểm tra thiết bị | AG-Designer | T-030, T-051, T-052 | todo | JOB-002 | |
 | T-091 | QA S2: E2E smoke mọi route, fallback bàn phím | qa-reviewer | T-053 | todo | | |

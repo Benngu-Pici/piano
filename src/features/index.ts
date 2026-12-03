@@ -1,0 +1,14 @@
+// Public API of features — pages import from here (or from each feature's contract.ts).
+export * from './chordDrill/contract';
+export { useChordDrill } from './chordDrill/useChordDrill';
+export { ChordDrillRaw } from './chordDrill/ChordDrillRaw';
+export { defaultChordDrillConfig } from './chordDrill/generator';
+export { feedbackMessage as chordDrillFeedbackMessage } from './chordDrill/messages';
+export type { ChordDrillDeps } from './chordDrill/controller';
+
+export * from './earDegree/contract';
+export { useEarDegree } from './earDegree/useEarDegree';
+export { EarDegreeRaw } from './earDegree/EarDegreeRaw';
+export { defaultEarDegreeConfig, DEFAULT_EAR_RANGES, ALL_DEGREES } from './earDegree/generator';
+export type { EarDegreeDeps } from './earDegree/controller';
+export type { EarAudio } from './earDegree/audio';
