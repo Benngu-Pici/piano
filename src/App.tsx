@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Outlet, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { strings } from '@/content';
 import { AppShell } from '@/pages/AppShell';
 import { HomePage } from '@/pages/HomePage';
+import { syncConfig } from '@/features/sync/config';
 import { bindSettingsEffects } from '@/store/effects';
 
 const ChordDrillPage = lazy(() =>
@@ -24,9 +25,58 @@ const SongViewPage = lazy(() =>
 const UiGalleryPage = lazy(() =>
   import('@/pages/UiGalleryPage').then((m) => ({ default: m.UiGalleryPage })),
 );
+const MelodyEchoPage = lazy(() =>
+  import('@/pages/MelodyEchoPage').then((m) => ({ default: m.MelodyEchoPage })),
+);
+const TodayPage = lazy(() => import('@/pages/TodayPage').then((m) => ({ default: m.TodayPage })));
+const CheckpointPage = lazy(() =>
+  import('@/pages/CheckpointPage').then((m) => ({ default: m.CheckpointPage })),
+);
+const SongProtocolPage = lazy(() =>
+  import('@/pages/SongProtocolPage').then((m) => ({ default: m.SongProtocolPage })),
+);
+const SettingsPage = lazy(() =>
+  import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
+
+function PracticeReturn() {
+  const { search, pathname } = useLocation();
+  const params = new URLSearchParams(search);
+  const checkpoint = params.get('checkpoint');
+  if (checkpoint && /^[1-9]$/.test(checkpoint)) {
+    return (
+      <Link
+        className="mb-4 inline-block text-sm text-primary-text underline"
+        to={`/checkpoint?week=${checkpoint}`}
+      >
+        ← {strings.checkpoint.title}
+      </Link>
+    );
+  }
+  if (pathname !== '/today' && params.has('plan') && params.has('block')) {
+    return (
+      <Link className="mb-4 inline-block text-sm text-primary-text underline" to="/today">
+        ← {strings.today.title}
+      </Link>
+    );
+  }
+  return null;
+}
 
 export function App() {
   useEffect(() => bindSettingsEffects(), []);
+  useEffect(() => {
+    if (!syncConfig) return;
+    let disposed = false;
+    let stop: (() => void) | undefined;
+    void import('@/features/sync/cloud').then(({ startCloudSync }) => {
+      if (!disposed) stop = startCloudSync();
+    });
+    return () => {
+      disposed = true;
+      stop?.();
+    };
+  }, []);
 
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
@@ -38,6 +88,7 @@ export function App() {
             element={
               <AppShell>
                 <Suspense fallback={<p className="p-8">{strings.common.loading}</p>}>
+                  <PracticeReturn />
                   <Outlet />
                 </Suspense>
               </AppShell>
@@ -47,6 +98,11 @@ export function App() {
             <Route path="/drill" element={<ChordDrillPage />} />
             <Route path="/ear" element={<EarDegreePage />} />
             <Route path="/quiz" element={<ProgressionQuizPage />} />
+            <Route path="/melody" element={<MelodyEchoPage />} />
+            <Route path="/today" element={<TodayPage />} />
+            <Route path="/checkpoint" element={<CheckpointPage />} />
+            <Route path="/protocol" element={<SongProtocolPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
             <Route path="/songs" element={<SongsPage />} />
             <Route path="/songs/:id" element={<SongViewPage />} />
             <Route path="/device" element={<DeviceCheckPage />} />

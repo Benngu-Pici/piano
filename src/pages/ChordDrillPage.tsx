@@ -1,4 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { checkpointLaunch, launchedBlock } from '@/features/practice/plan';
+import { useTouchPiano } from './useTouchPiano';
 import { Link } from 'react-router-dom';
 import { CHORD_QUALITIES, KEY_NAMES, strings, t, type ChordQuality } from '@/content';
 import {
@@ -87,7 +90,9 @@ const LiveDrillKeyboard = memo(function LiveDrillKeyboard({
   const midi = useMidiInput();
   const keyCount = useSettings((s) => s.keyCount);
   const showNoteNames = useSettings((s) => s.showNoteNames);
-  const range = KEY_RANGES[keyCount];
+  const touchSource = useSettings((s) => s.inputSource === 'touch');
+  const touch = useTouchPiano(touchSource && Boolean(prompt));
+  const range = touchSource ? { low: 48, high: 79 } : KEY_RANGES[keyCount];
 
   const { correctNotes, wrongNotes, hintNotes } = useMemo(() => {
     const hint = hintShown && prompt ? prompt.targetMidi : EMPTY_NOTES;
@@ -124,6 +129,7 @@ const LiveDrillKeyboard = memo(function LiveDrillKeyboard({
         wrongNotes={wrongNotes}
         hintNotes={hintNotes}
         showNoteNames={showNoteNames}
+        {...touch}
       />
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-ui-xs text-fg-muted">
         <span className="font-mono tabular-nums">
@@ -188,11 +194,36 @@ function ChoiceChip({ selected, onClick, children }: ChoiceChipProps) {
 }
 
 export function ChordDrillPage() {
-  const [config, setConfig] = useState<ChordDrillConfig>(() =>
-    defaultChordDrillConfig(useSettings.getState().preferredKeys),
+  const [params] = useSearchParams();
+  const checkpoint = checkpointLaunch(params, 'drill');
+  const [config, setConfig] = useState<ChordDrillConfig>(() => {
+    const defaults = defaultChordDrillConfig(
+      checkpoint ? [] : useSettings.getState().preferredKeys,
+    );
+    const block = launchedBlock(params, 'chordDrill')?.config;
+    return {
+      ...defaults,
+      ...(block && {
+        keys: block.keys,
+        qualities: block.qualities,
+        inversions: block.inversions.filter(
+          (n): n is 0 | 1 | 2 | 3 => n === 0 || n === 1 || n === 2 || n === 3,
+        ),
+        adaptive: true,
+      }),
+    };
+  });
+  const checkpointCount = checkpoint?.count;
+  const checkpointWeek = checkpoint?.week.index;
+  const exerciseConfig = useMemo(
+    () =>
+      checkpointCount
+        ? { ...config, count: checkpointCount, checkpointWeek, adaptive: false }
+        : config,
+    [config, checkpointCount, checkpointWeek],
   );
   const keyboardFallback = useSettings((s) => s.keyboardFallback);
-  const drill = useChordDrill(config);
+  const drill = useChordDrill(exerciseConfig);
   useDrillShortcuts(drill);
 
   const running = drill.status === 'running';
@@ -481,7 +512,7 @@ export function ChordDrillPage() {
       <MidiMissingNotice />
 
       {/* Panel cấu hình — CHỈ HIỆN khi status !== 'running' */}
-      {!running && (
+      {!running && !checkpoint && (
         <Card padding="md" className="flex flex-col gap-6">
           <CardHeader className="mb-0">
             <div>
@@ -610,6 +641,15 @@ export function ChordDrillPage() {
               </div>
             </fieldset>
           </div>
+        </Card>
+      )}
+
+      {checkpoint && !running && (
+        <Card className="space-y-1">
+          <CardTitle as="h2">{strings.checkpoint.title}</CardTitle>
+          <p className="text-sm text-fg-muted">
+            Tuần {checkpoint.week.index} · {checkpoint.count} câu
+          </p>
         </Card>
       )}
 

@@ -35,6 +35,8 @@ export interface ProgressionQuizConfig {
   choicesCount: number;
   /** Questions per session; undefined = endless (until Esc). */
   count?: number;
+  /** Curriculum week for a scored checkpoint session. */
+  checkpointWeek?: number;
   /** Add a bass note (chord root / slash bass, octave 2–3) under every chord during playback. */
   playBass: boolean;
   /**

@@ -132,3 +132,13 @@ export {
 } from './mic/tracker';
 export { estimateTuningCents, estimateNoiseFloor } from './mic/calibration';
 export { DeviceCheckRaw, type DeviceCheckRawProps } from './DeviceCheck';
+export {
+  startDrone,
+  stopDrone,
+  isDroneOn,
+  droneNotes,
+  droneTonicMidi,
+  DRONE_FADE_SEC,
+  type DroneOptions,
+} from './drone';
+export { createTapTempo, type TapTempo, type TapTempoOptions } from './tapTempo';

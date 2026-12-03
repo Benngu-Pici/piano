@@ -41,6 +41,8 @@ export interface EarDegreeConfig {
   changeKeyEvery?: number;
   /** Questions per session; undefined = endless. */
   count?: number;
+  /** Curriculum week for a scored checkpoint session. */
+  checkpointWeek?: number;
   /**
    * T-103: pick degrees (`degree:<n>`) and keys (`key:<keyName>`) by Leitner mastery — weak / due
    * ones more often, no immediate repeat. Undefined = false; "Buổi tập hôm nay" sets true.

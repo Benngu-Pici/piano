@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { checkpointLaunch, launchedBlock } from '@/features/practice/plan';
 import { KEY_NAMES, strings, t } from '@/content';
 import {
   ALL_DEGREES,
@@ -134,10 +136,35 @@ function SelectChip({ selected, onClick, children }: SelectChipProps) {
 }
 
 export function EarDegreePage() {
-  const [config, setConfig] = useState<EarDegreeConfig>(() =>
-    defaultEarDegreeConfig('note', useSettings.getState().preferredKeys),
+  const [params] = useSearchParams();
+  const checkpoint = checkpointLaunch(params, 'ear');
+  const [config, setConfig] = useState<EarDegreeConfig>(() => {
+    const defaults = defaultEarDegreeConfig(
+      'note',
+      checkpoint ? [] : useSettings.getState().preferredKeys,
+    );
+    const block = launchedBlock(params, 'earDegree')?.config;
+    return {
+      ...defaults,
+      ...(block && {
+        level: block.mode,
+        degrees: block.degrees.filter(
+          (n): n is 1 | 2 | 3 | 4 | 5 | 6 | 7 => Number.isInteger(n) && n >= 1 && n <= 7,
+        ),
+        adaptive: true,
+      }),
+    };
+  });
+  const checkpointCount = checkpoint?.count;
+  const checkpointWeek = checkpoint?.week.index;
+  const exerciseConfig = useMemo(
+    () =>
+      checkpointCount
+        ? { ...config, count: checkpointCount, checkpointWeek, adaptive: false }
+        : config,
+    [config, checkpointCount, checkpointWeek],
   );
-  const ear = useEarDegree(config);
+  const ear = useEarDegree(exerciseConfig);
   useEarShortcuts(ear);
 
   const running = ear.status === 'running';
@@ -518,7 +545,7 @@ export function EarDegreePage() {
       )}
 
       {/* Bảng cấu hình — ẩn khi đang tập */}
-      {!running && (
+      {!running && !checkpoint && (
         <Card padding="md" className="flex flex-col gap-6">
           <CardHeader className="mb-0">
             <div>
@@ -633,6 +660,15 @@ export function EarDegreePage() {
               label={strings.ear.autoNext}
             />
           </div>
+        </Card>
+      )}
+
+      {checkpoint && !running && (
+        <Card className="space-y-1">
+          <CardTitle as="h2">{strings.checkpoint.title}</CardTitle>
+          <p className="text-sm text-fg-muted">
+            Tuần {checkpoint.week.index} · {checkpoint.count} câu
+          </p>
         </Card>
       )}
 

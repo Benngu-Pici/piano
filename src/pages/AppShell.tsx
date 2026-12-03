@@ -20,6 +20,7 @@ import {
   SunIcon,
 } from '@/ui';
 import { cn } from '@/ui/cn';
+import { InputSourceSelect } from './InputSourceSelect';
 
 export interface AppShellProps {
   children: ReactNode;
@@ -39,12 +40,17 @@ interface NavItemConfig {
 
 const ACTIVE_NAV_ITEMS: readonly NavItemConfig[] = [
   { to: '/', label: strings.nav.home, icon: (s) => <HomeIcon size={s} />, end: true, mobile: true },
+  { to: '/today', label: strings.today.title, icon: (s) => <BookOpenIcon size={s} /> },
   { to: '/drill', label: strings.nav.drill, icon: (s) => <PianoKeysIcon size={s} />, mobile: true },
   { to: '/ear', label: strings.nav.ear, icon: (s) => <EarIcon size={s} />, mobile: true },
   { to: '/quiz', label: strings.nav.quiz, icon: (s) => <LayersIcon size={s} />, mobile: true },
+  { to: '/melody', label: strings.melody.title, icon: (s) => <MusicNoteIcon size={s} /> },
+  { to: '/checkpoint', label: strings.checkpoint.title, icon: (s) => <LayersIcon size={s} /> },
+  { to: '/protocol', label: strings.protocol.title, icon: (s) => <MetronomeIcon size={s} /> },
   { to: '/songs', label: strings.nav.songs, icon: (s) => <MusicNoteIcon size={s} />, mobile: true },
   // Mobile: "Thiết bị" mở qua chỉ báo MIDI trên thanh trên (đã là link tới /device).
   { to: '/device', label: strings.nav.device, icon: (s) => <PlugIcon size={s} /> },
+  { to: '/settings', label: strings.nav.settings, icon: (s) => <SettingsIcon size={s} /> },
 ];
 
 /** 5 mục cho bottom nav mobile (tập hằng ngày); Thiết bị vào từ chỉ báo MIDI. */
@@ -58,12 +64,6 @@ const UPCOMING_NAV_ITEMS: readonly NavItemConfig[] = [
     disabled: true,
   },
   { to: '/log', label: strings.nav.log, icon: (s) => <BookOpenIcon size={s} />, disabled: true },
-  {
-    to: '/settings',
-    label: strings.nav.settings,
-    icon: (s) => <SettingsIcon size={s} />,
-    disabled: true,
-  },
 ];
 
 /**
@@ -303,6 +303,7 @@ export function AppShell({ children, previewPath }: AppShellProps) {
             )}
           >
             <MidiStatusIndicator collapsed={collapsed} />
+            {!collapsed && <InputSourceSelect compact />}
             <ThemeToggleButton collapsed={collapsed} />
           </div>
         </aside>
@@ -322,13 +323,14 @@ export function AppShell({ children, previewPath }: AppShellProps) {
             >
               PE
             </span>
-            <span className="font-display text-lg font-bold tracking-tight text-fg">
+            <span className="hidden font-display text-lg font-bold tracking-tight text-fg min-[375px]:inline">
               {strings.app.name}
             </span>
           </Link>
 
           <div className="flex items-center gap-2">
-            <MidiStatusIndicator compact />
+            <InputSourceSelect compact />
+            <MidiStatusIndicator collapsed />
             <ThemeToggleButton compact />
           </div>
         </header>

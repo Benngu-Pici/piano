@@ -114,6 +114,7 @@ function configToJson(c: ProgressionQuizConfig): JsonObject {
     beatsPerChord: c.beatsPerChord,
     choicesCount: c.choicesCount,
     count: c.count ?? null,
+    ...(c.checkpointWeek !== undefined && { checkpointWeek: c.checkpointWeek }),
     playBass: c.playBass,
     adaptive: c.adaptive ?? false,
   };

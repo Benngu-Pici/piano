@@ -89,6 +89,7 @@ function configToJson(c: EarDegreeConfig): JsonObject {
     degrees: c.degrees ? [...c.degrees] : null,
     changeKeyEvery: c.changeKeyEvery ?? null,
     count: c.count ?? null,
+    ...(c.checkpointWeek !== undefined && { checkpointWeek: c.checkpointWeek }),
     adaptive: c.adaptive ?? false,
   };
 }

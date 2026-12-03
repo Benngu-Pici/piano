@@ -35,3 +35,11 @@
 - verify: 410 unit test, build OK; Playwright 41/41.
 - Còn treo: T-061 test MIDI thật (chờ người dùng).
 - Tiếp: S5 — F5 metronome/điệu đệm, F6 nhật ký + lộ trình, trang Cài đặt, PWA.
+
+## 2026-12-04 — Luyện tập theo giáo án
+
+- T-101: Màn Đàn lại giai điệu dùng 8 cấp của engine, nghe lại thường/chậm, chấm từng câu và lưu phiên. Cấp của buổi luyện tiếp theo dựa trên hai buổi gần nhất ở cùng cấp.
+- T-102, T-104: Buổi tập hôm nay có ba chế độ, đồng hồ từng khối, chuỗi ngày và đếm ngược. Kiểm tra tuần dùng số câu của giáo án, lưu kết quả từng phần và vẽ tiến bộ theo tuần.
+- T-105, T-106: Trợ lý gỡ bài có sáu bước, drone, tap tempo, metronome, đổi tone và lưu vòng hợp âm. Bộ chọn nguồn vào xuất hiện trên máy tính và điện thoại. Trang Thiết bị có đo nhiễu và chỉnh dây micro.
+- T-108: Đã nối đăng nhập bằng liên kết email và đồng bộ tiến độ. Còn cần chạy migration, cấu hình project Supabase và thử qua hai thiết bị thật. Xem [hướng dẫn Supabase](SUPABASE.md).
+- Kiểm thử cục bộ: 574 test Vitest và 46 test Playwright trên Chrome qua. Còn chờ kiểm thử MIDI và micro trên đàn thật.

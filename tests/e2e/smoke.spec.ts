@@ -42,6 +42,7 @@ const ROUTES: readonly RouteCase[] = [
   { path: '/songs/mau-chieu-pho-nho', expectText: /Chiều phố nhỏ \(lời mẫu\)/, ready: true },
   // strings.songs.notFound for an unknown id
   { path: '/songs/khong-co-bai-nay', expectText: /Không tìm thấy bài này/, ready: true },
+  { path: '/settings', expectText: /Tiến độ được lưu trên thiết bị/, ready: true },
   // ui-designer component gallery (src/pages/UiGalleryPage.tsx), outside AppShell
   { path: '/ui', expectText: /UI Gallery/i, ready: true },
 ];

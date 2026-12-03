@@ -62,8 +62,10 @@ describe('AppShell', () => {
     expect(quizLinks.length).toBe(2);
     expect(quizLinks.every((l) => l.getAttribute('href') === '/quiz')).toBe(true);
     expect(screen.getAllByRole('link', { name: strings.nav.songs }).length).toBe(2);
-    // Mục chưa làm vẫn là "Sắp có"
-    expect(screen.getAllByText(strings.nav.comingSoon).length).toBe(3);
+    expect(screen.getByRole('link', { name: strings.nav.settings }).getAttribute('href')).toBe(
+      '/settings',
+    );
+    expect(screen.getAllByText(strings.nav.comingSoon).length).toBe(2);
 
     const collapseBtn = screen.getByRole('button', { name: strings.nav.collapse });
     fireEvent.click(collapseBtn);

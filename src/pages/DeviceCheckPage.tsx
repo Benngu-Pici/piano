@@ -1,3 +1,6 @@
+import { useInputSource } from '@/features/inputSource/useInputSource';
+import { MicSection } from '@/io/DeviceCheck';
+import { InputSourceSelect } from './InputSourceSelect';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { strings, t } from '@/content';
 import {
@@ -45,6 +48,7 @@ import {
 import { cn } from '@/ui/cn';
 
 const D = strings.device;
+const isMicSelected = () => useSettings.getState().inputSource === 'mic';
 const C = strings.common;
 const METRO_BPM = 80;
 const EMPTY = '—';
@@ -289,6 +293,7 @@ const DeviceLiveKeyboard = memo(function DeviceLiveKeyboard({
 });
 
 export function DeviceCheckPage() {
+  const { deviceCheckMicProps } = useInputSource();
   const midi = useMidiInput({ trackNotes: false });
   const volume = useSettings((s) => s.volume);
   const setSettingsVolume = useSettings((s) => s.setVolume);
@@ -431,6 +436,10 @@ export function DeviceCheckPage() {
 
       {/* Bàn phím trực tiếp & đo độ trễ (tách riêng re-render) */}
       <DeviceLiveKeyboard playThrough={playThrough} />
+      <Card className="flex flex-col items-start gap-4 [&_button]:rounded-md [&_button]:border [&_button]:border-border-strong [&_button]:px-3 [&_button]:py-2 [&_h3]:font-display [&_h3]:text-xl [&_h3]:font-semibold">
+        <InputSourceSelect calibration />
+        <MicSection {...deviceCheckMicProps} keepMicRunning={isMicSelected} />
+      </Card>
 
       {/* 2 cột: Thiết bị MIDI + Âm thanh & Metronome */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

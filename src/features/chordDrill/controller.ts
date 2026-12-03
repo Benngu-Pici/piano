@@ -101,6 +101,7 @@ function configToJson(c: ChordDrillConfig): JsonObject {
     qualities: [...c.qualities],
     inversions: [...c.inversions],
     count: c.count ?? null,
+    ...(c.checkpointWeek !== undefined && { checkpointWeek: c.checkpointWeek }),
     timeLimitMs: c.timeLimitMs ?? null,
     adaptive: c.adaptive ?? false,
   };

@@ -36,49 +36,20 @@ import { useMidiInput } from './useMidiInput';
 
 const D = strings.device;
 
-/**
- * TODO(content-curator): chuyển các chuỗi này vào strings.vi.ts → strings.device.* rồi xóa hằng
- * này (io không sở hữu src/content).
- */
-const TODO_IO_STRINGS = {
-  micSection: 'Micro (đàn cơ / organ)',
-  micOn: 'Bật micro',
-  micOff: 'Tắt micro',
-  micStatusIdle: 'Micro đang tắt',
-  micStatusRequesting: 'Đang xin quyền dùng micro…',
-  micStatusRunning: 'Đang nghe qua micro',
-  micStatusDenied: 'Quyền micro bị từ chối',
-  micStatusUnsupported: 'Trình duyệt không hỗ trợ micro',
-  micStatusError: 'Lỗi micro: {error}',
-  micHearing: 'Đang nghe: {note} ({cents} cent)',
-  micNothing: 'Chưa nghe thấy nốt nào',
-  micLevel: 'Mức âm: {db} dB',
-  micSuppressed: 'Tạm ngừng nghe khi app đang phát tiếng',
-  micMeasureNoise: 'Đo nhiễu',
-  micMeasuringNoise: 'Giữ yên lặng 1 giây…',
-  micNoiseResult: 'Nhiễu nền: {db} dB',
-  micCalibrate: 'Chỉnh dây chuẩn',
-  micCalibrating: 'Đánh vài nốt đơn trong 2 giây…',
-  micTuningResult: 'Đàn lệch {cents} cent so với chuẩn A440',
-  micTuningFailed: 'Chưa nghe rõ nốt nào, hãy thử lại và đánh to hơn',
-  micHeadphoneTip: 'Nên dùng tai nghe để micro không nghe nhầm tiếng loa',
-} as const;
-const M = TODO_IO_STRINGS;
-
 function micStatusText(status: MicStatus, error: string | null): string {
   switch (status) {
     case 'idle':
-      return M.micStatusIdle;
+      return D.micStatusIdle;
     case 'requesting':
-      return M.micStatusRequesting;
+      return D.micStatusRequesting;
     case 'running':
-      return M.micStatusRunning;
+      return D.micStatusRunning;
     case 'denied':
-      return M.micStatusDenied;
+      return D.micStatusDenied;
     case 'unsupported':
-      return M.micStatusUnsupported;
+      return D.micStatusUnsupported;
     case 'error':
-      return t(M.micStatusError, { error: error ?? '' });
+      return t(D.micStatusError, { error: error ?? '' });
   }
 }
 
@@ -134,40 +105,48 @@ export interface DeviceCheckRawProps {
   onMicTuning?: (tuningCents: number) => void;
 }
 
-function MicSection({
+export function MicSection({
   micOptions,
   onMicNoiseFloor,
   onMicTuning,
-}: Pick<DeviceCheckRawProps, 'micOptions' | 'onMicNoiseFloor' | 'onMicTuning'>) {
+  keepMicRunning,
+}: Pick<DeviceCheckRawProps, 'micOptions' | 'onMicNoiseFloor' | 'onMicTuning'> & {
+  keepMicRunning?: () => boolean;
+}) {
   const mic = useSyncExternalStore(subscribeMicState, getMicState);
   const [result, setResult] = useState<string>('');
   const running = mic.status === 'running';
 
-  useEffect(() => () => stopMic(), []);
+  useEffect(
+    () => () => {
+      if (!keepMicRunning?.()) stopMic();
+    },
+    [keepMicRunning],
+  );
 
   const toggle = () => {
     if (running) stopMic();
     else void startMic(micOptions);
   };
   const noise = () => {
-    setResult(M.micMeasuringNoise);
+    setResult(D.micMeasuringNoise);
     measureNoiseFloor().then(
       (v) => {
-        setResult(t(M.micNoiseResult, { db: toDb(v) }));
+        setResult(t(D.micNoiseResult, { db: toDb(v) }));
         onMicNoiseFloor?.(v);
       },
       () => setResult(''),
     );
   };
   const tune = () => {
-    setResult(M.micCalibrating);
+    setResult(D.micCalibrating);
     calibrateTuning().then(
       (r) => {
         if (!r) {
-          setResult(M.micTuningFailed);
+          setResult(D.micTuningFailed);
           return;
         }
-        setResult(t(M.micTuningResult, { cents: r.cents.toFixed(1) }));
+        setResult(t(D.micTuningResult, { cents: r.cents.toFixed(1) }));
         onMicTuning?.(r.cents);
       },
       () => setResult(''),
@@ -176,20 +155,20 @@ function MicSection({
 
   const hearing =
     mic.pitchNote !== null && mic.cents !== null
-      ? t(M.micHearing, {
+      ? t(D.micHearing, {
           note: midiToLabel(mic.pitchNote),
           cents: `${mic.cents >= 0 ? '+' : ''}${mic.cents.toFixed(0)}`,
         })
-      : M.micNothing;
+      : D.micNothing;
 
   return (
     <>
-      <h3>{M.micSection}</h3>
+      <h3>{D.micSection}</h3>
       <p>
         {D.status}: {micStatusText(mic.status, mic.error)}
       </p>
       <button type="button" onClick={toggle} disabled={mic.status === 'requesting'}>
-        {running ? M.micOff : M.micOn}
+        {running ? D.micOff : D.micOn}
       </button>
       {running && (
         <>
@@ -197,25 +176,25 @@ function MicSection({
             {hearing}
             {mic.note !== null && ` — noteon ${midiToLabel(mic.note)}`}
             <br />
-            {t(M.micLevel, { db: toDb(mic.level) })}{' '}
+            {t(D.micLevel, { db: toDb(mic.level) })}{' '}
             <meter min={-80} max={0} value={Math.max(-80, mic.levelDb)} />
             {mic.suppressed && (
               <>
                 <br />
-                {M.micSuppressed}
+                {D.micSuppressed}
               </>
             )}
           </p>
           <button type="button" onClick={noise} disabled={mic.calibrating !== null}>
-            {M.micMeasureNoise}
+            {D.micMeasureNoise}
           </button>{' '}
           <button type="button" onClick={tune} disabled={mic.calibrating !== null}>
-            {M.micCalibrate}
+            {D.micCalibrate}
           </button>{' '}
           <span>{result}</span>
         </>
       )}
-      <p>{M.micHeadphoneTip}</p>
+      <p>{D.micHeadphoneTip}</p>
     </>
   );
 }

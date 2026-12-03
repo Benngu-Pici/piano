@@ -79,6 +79,26 @@ export function HomePage() {
           {greeting}
         </h1>
         <p className="max-w-2xl text-body text-fg-muted">{strings.home.title}</p>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <Link
+            className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-semibold text-primary-fg"
+            to="/today"
+          >
+            {strings.today.title}
+          </Link>
+          <Link className="py-2 text-primary-text underline" to="/melody">
+            {strings.melody.title}
+          </Link>
+          <Link className="py-2 text-primary-text underline" to="/checkpoint">
+            {strings.checkpoint.title}
+          </Link>
+          <Link className="py-2 text-primary-text underline" to="/protocol">
+            {strings.protocol.title}
+          </Link>
+          <Link className="py-2 text-primary-text underline" to="/settings">
+            {strings.nav.settings}
+          </Link>
+        </div>
       </header>
 
       {/* Cảnh báo thiết bị MIDI nếu chưa kết nối */}

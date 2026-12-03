@@ -34,6 +34,8 @@ export interface ChordDrillConfig {
   inversions: DrillInversion[];
   /** Number of prompts in the session; undefined = endless (until Esc). */
   count?: number;
+  /** Curriculum week for a scored checkpoint session. */
+  checkpointWeek?: number;
   /** Per-prompt time limit (ms). On expiry the prompt is wrong (`reason: 'timeout'`) and the
    *  drill moves on. Undefined = no limit. */
   timeLimitMs?: number;

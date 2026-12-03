@@ -1,4 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { checkpointLaunch, launchedBlock } from '@/features/practice/plan';
+import { useTouchPiano } from './useTouchPiano';
 import { KEY_NAMES, strings, t } from '@/content';
 import {
   defaultProgressionQuizConfig,
@@ -362,7 +365,9 @@ const LiveQuizKeyboard = memo(function LiveQuizKeyboard({
   const midi = useMidiInput();
   const keyCount = useSettings((s) => s.keyCount);
   const showNoteNames = useSettings((s) => s.showNoteNames);
-  const range = KEY_RANGES[keyCount];
+  const touchSource = useSettings((s) => s.inputSource === 'touch');
+  const touch = useTouchPiano(touchSource && !answered);
+  const range = touchSource ? { low: 48, high: 79 } : KEY_RANGES[keyCount];
   const last = playProgress.lastTry;
 
   const heldText = useMemo(
@@ -406,6 +411,7 @@ const LiveQuizKeyboard = memo(function LiveQuizKeyboard({
         correctNotes={last?.ok ? last.played : EMPTY_NOTES}
         wrongNotes={last && !last.ok ? last.played : EMPTY_NOTES}
         showNoteNames={showNoteNames}
+        {...touch}
       />
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-ui-xs text-fg-muted">
         <span className="font-mono tabular-nums">
@@ -418,13 +424,35 @@ const LiveQuizKeyboard = memo(function LiveQuizKeyboard({
 });
 
 export function ProgressionQuizPage() {
-  const [config, setConfig] = useState<ProgressionQuizConfig>(() =>
-    defaultProgressionQuizConfig(useSettings.getState().preferredKeys),
+  const [params] = useSearchParams();
+  const checkpoint = checkpointLaunch(params, 'quiz');
+  const [config, setConfig] = useState<ProgressionQuizConfig>(() => {
+    const defaults = defaultProgressionQuizConfig(
+      checkpoint ? [] : useSettings.getState().preferredKeys,
+    );
+    const block = launchedBlock(params, 'progressionQuiz')?.config;
+    return {
+      ...defaults,
+      ...(block && {
+        progressionIds: block.progressionIds,
+        answerMode: block.answerMode,
+        adaptive: true,
+      }),
+    };
+  });
+  const checkpointCount = checkpoint?.count;
+  const checkpointWeek = checkpoint?.week.index;
+  const exerciseConfig = useMemo(
+    () =>
+      checkpointCount
+        ? { ...config, count: checkpointCount, checkpointWeek, adaptive: false }
+        : config,
+    [config, checkpointCount, checkpointWeek],
   );
   const practiceRegionRef = useRef<HTMLElement | null>(null);
   const focusPractice = () => practiceRegionRef.current?.focus({ preventScroll: true });
 
-  const quiz = useProgressionQuiz(config);
+  const quiz = useProgressionQuiz(exerciseConfig);
   useQuizShortcuts(quiz, focusPractice);
 
   const running = quiz.status === 'running';
@@ -766,7 +794,7 @@ export function ProgressionQuizPage() {
       )}
 
       {/* Bảng cấu hình — ẩn khi đang tập */}
-      {!running && (
+      {!running && !checkpoint && (
         <Card padding="md" className="flex flex-col gap-6">
           <CardHeader className="mb-0">
             <div>
@@ -932,6 +960,15 @@ export function ProgressionQuizPage() {
               label={strings.quiz.playBassToggle}
             />
           </div>
+        </Card>
+      )}
+
+      {checkpoint && !running && (
+        <Card className="space-y-1">
+          <CardTitle as="h2">{strings.checkpoint.title}</CardTitle>
+          <p className="text-sm text-fg-muted">
+            Tuần {checkpoint.week.index} · {checkpoint.count} câu
+          </p>
         </Card>
       )}
 
