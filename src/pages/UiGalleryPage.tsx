@@ -39,9 +39,9 @@ type KeyboardSizeKey = '61' | '76' | '88';
 type PreviewTarget = 'gallery' | 'home' | 'drill' | 'ear' | 'device';
 
 const KEYBOARD_SIZE_TABS = [
-  { value: '61', label: strings.piano.size61, badge: 'C2–C7' },
-  { value: '76', label: strings.piano.size76, badge: 'E1–G7' },
-  { value: '88', label: strings.piano.size88, badge: 'A0–C8' },
+  { value: '61', label: strings.piano.size61 },
+  { value: '76', label: strings.piano.size76 },
+  { value: '88', label: strings.piano.size88 },
 ] as const;
 
 const CHORD_STATUS_TABS: readonly { value: ChordDisplayStatus; label: string }[] = [
@@ -163,7 +163,7 @@ export function UiGalleryPage() {
       );
 
     return (
-      <div className="min-h-screen bg-bg text-fg">
+      <div className="min-h-dvh bg-bg text-fg">
         {!standalone && (
           <div className="border-b border-border bg-surface-muted px-4 py-2">
             <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
@@ -445,7 +445,7 @@ export function UiGalleryPage() {
                   onChange={setVolume}
                   min={0}
                   max={100}
-                  unit="%"
+                  valueLabel={t(strings.common.percent, { n: volume })}
                 />
                 <Slider
                   label={strings.settings.chordWindow}
@@ -454,7 +454,7 @@ export function UiGalleryPage() {
                   min={40}
                   max={400}
                   step={5}
-                  unit="ms"
+                  valueLabel={t(strings.settings.chordWindowValue, { ms: chordWindowMs })}
                   hint={strings.settings.chordWindowHelp}
                 />
               </div>
@@ -483,31 +483,27 @@ export function UiGalleryPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatTile
               label={strings.common.reactionTime}
-              value="380"
-              unit="ms"
+              value={t(strings.common.milliseconds, { n: 380 })}
               tone="primary"
               delta={strings.feedback.fast}
               icon={<MusicPulseIcon size={18} />}
             />
             <StatTile
               label={strings.common.accuracy}
-              value="94"
-              unit="%"
+              value={t(strings.common.percent, { n: 94 })}
               tone="correct"
               delta={t(strings.common.correctCount, { n: 47, total: 50 })}
               icon={<CheckIcon size={18} />}
             />
             <StatTile
               label={strings.home.streak}
-              value="14"
-              unit={t(strings.log.days, { n: '' }).trim()}
+              value={t(strings.log.days, { n: 14 })}
               tone="hint"
               hint={strings.feedback.newRecord}
             />
             <StatTile
               label={strings.log.today}
-              value="45"
-              unit={t(strings.common.minutes, { n: '' }).trim()}
+              value={t(strings.common.minutes, { n: 45 })}
               hint={t(strings.home.todayProgress, { done: 45, total: 60 })}
             />
           </div>
@@ -648,7 +644,7 @@ export function UiGalleryPage() {
             min={40}
             max={400}
             step={5}
-            unit="ms"
+            valueLabel={t(strings.settings.chordWindowValue, { ms: chordWindowMs })}
           />
         </div>
       </Modal>

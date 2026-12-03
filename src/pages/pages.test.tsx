@@ -113,6 +113,31 @@ describe('ChordDrillPage', () => {
     fireEvent.keyDown(window, { code: 'Escape' });
     expect(screen.getByText(strings.drill.setupTitle)).not.toBeNull();
   });
+
+  it('exposes Tone fieldset as named group, skips Enter on interactive targets, and focuses practice region on start', () => {
+    render(
+      <MemoryRouter future={ROUTER_FUTURE}>
+        <ChordDrillPage />
+      </MemoryRouter>,
+    );
+
+    // BUG-009: fieldset Tone có tên truy cập đúng nhờ <legend> là con trực tiếp
+    const toneGroup = screen.getByRole('group', { name: strings.drill.keys });
+    expect(toneGroup).not.toBeNull();
+
+    // BUG-010: Enter khi focus ở nút/chip không bị shortcut toàn trang chặn
+    const startBtn = screen.getByRole('button', { name: new RegExp(strings.common.start) });
+    const allKeysBtn = screen.getByRole('button', { name: strings.drill.allKeys });
+    allKeysBtn.focus();
+    fireEvent.keyDown(allKeysBtn, { code: 'Enter' });
+    expect(screen.getByText(strings.drill.setupTitle)).not.toBeNull();
+
+    // Khi bắt đầu bài, focus chuyển về vùng tập (tabIndex=-1) để phím tắt chạy ngay
+    fireEvent.click(startBtn);
+    const practiceRegion = screen.getByRole('region', { name: strings.drill.prompt });
+    expect(document.activeElement).toBe(practiceRegion);
+    expect(practiceRegion.getAttribute('tabindex')).toBe('-1');
+  });
 });
 
 describe('EarDegreePage', () => {
@@ -143,6 +168,42 @@ describe('EarDegreePage', () => {
 
     fireEvent.keyDown(window, { code: 'Escape' });
     expect(screen.getByRole('tab', { name: strings.ear.modes.note })).not.toBeNull();
+  });
+
+  it('exposes keys pool group, skips Space/Enter on interactive setup controls, and focuses practice region on start', () => {
+    render(
+      <MemoryRouter future={ROUTER_FUTURE}>
+        <EarDegreePage />
+      </MemoryRouter>,
+    );
+
+    // BUG-009: fieldset Các tone được hỏi có accessible name
+    expect(screen.getByRole('group', { name: strings.ear.keysPool })).not.toBeNull();
+
+    // BUG-010/011: Enter/Space trên nút/switch không bị shortcut toàn trang gọi preventDefault
+    const autoNextSwitch = screen.getByRole('switch', { name: strings.ear.autoNext });
+    autoNextSwitch.focus();
+    const spaceEvent = new KeyboardEvent('keydown', {
+      code: 'Space',
+      bubbles: true,
+      cancelable: true,
+    });
+    autoNextSwitch.dispatchEvent(spaceEvent);
+    expect(spaceEvent.defaultPrevented).toBe(false);
+
+    const enterEvent = new KeyboardEvent('keydown', {
+      code: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    });
+    autoNextSwitch.dispatchEvent(enterEvent);
+    expect(enterEvent.defaultPrevented).toBe(false);
+
+    // Khi bắt đầu bài, focus chuyển về vùng tập (tabIndex=-1)
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(strings.common.start) }));
+    const practiceRegion = screen.getByRole('region', { name: strings.ear.title });
+    expect(document.activeElement).toBe(practiceRegion);
+    expect(practiceRegion.getAttribute('tabindex')).toBe('-1');
   });
 });
 

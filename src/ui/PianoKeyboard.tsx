@@ -175,7 +175,7 @@ const PianoKey = memo(function PianoKey({
       data-state={state}
       data-middle-c={isMiddleC ? 'true' : undefined}
       role={interactive ? 'button' : 'img'}
-      tabIndex={interactive ? 0 : undefined}
+      tabIndex={interactive ? -1 : undefined}
       aria-label={accessibleLabel}
       aria-pressed={interactive ? state === 'active' : undefined}
       className={cn(
