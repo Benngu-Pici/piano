@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { checkpointLaunch, launchedBlock } from '@/features/practice/plan';
+import {
+  checkpointLaunch,
+  earDegreeConfigFromBlock,
+  launchedBlock,
+} from '@/features/practice/plan';
 import { KEY_NAMES, strings, t } from '@/content';
 import {
   ALL_DEGREES,
@@ -12,6 +16,7 @@ import {
   type EarDegreeConfig,
   type EarDegreeFeedback,
   type EarLevel,
+  type EarMinorScale,
 } from '@/features';
 import { midiToLabel } from '@/io';
 import { useSettings } from '@/store/settings';
@@ -50,6 +55,12 @@ import {
 
 const COUNTS: readonly (number | undefined)[] = [10, 20, 50, undefined];
 
+const KEY_MODE_TABS: readonly { value: 'major' | 'minor'; label: string }[] = [
+  { value: 'major', label: strings.minor.majorKey },
+  { value: 'minor', label: strings.minor.minorKey },
+];
+const MINOR_SCALES: readonly EarMinorScale[] = ['natural', 'harmonic'];
+
 const LEVEL_TABS: readonly { value: EarLevel; label: string }[] = [
   { value: 'note', label: strings.ear.modes.note },
   { value: 'bass', label: strings.ear.modes.bass },
@@ -87,11 +98,15 @@ function useEarShortcuts(api: EarDegreeApi) {
   }, []);
 }
 
-function buildFeedbackSummary(feedback: EarDegreeFeedback, targetLabel: string): string {
+function buildFeedbackSummary(
+  feedback: EarDegreeFeedback,
+  targetLabel: string,
+  degreeLabel: string,
+): string {
   if (feedback.status === 'idle') return strings.ear.answerWithKeys;
   const correct = feedback.correctDegree ?? 1;
   const answer = t(strings.ear.answerDegree, {
-    degree: correct,
+    degree: degreeLabel,
     name: `${strings.theory.degreeNames[correct]} · ${targetLabel}`,
   });
   if (feedback.skipped) return `${strings.ear.skipped} — ${answer}`;
@@ -144,16 +159,7 @@ export function EarDegreePage() {
       checkpoint ? [] : useSettings.getState().preferredKeys,
     );
     const block = launchedBlock(params, 'earDegree')?.config;
-    return {
-      ...defaults,
-      ...(block && {
-        level: block.mode,
-        degrees: block.degrees.filter(
-          (n): n is 1 | 2 | 3 | 4 | 5 | 6 | 7 => Number.isInteger(n) && n >= 1 && n <= 7,
-        ),
-        adaptive: true,
-      }),
-    };
+    return block ? earDegreeConfigFromBlock(block, defaults) : defaults;
   });
   const checkpointCount = checkpoint?.count;
   const checkpointWeek = checkpoint?.week.index;
@@ -209,6 +215,7 @@ export function EarDegreePage() {
   }, [running]);
 
   const allKeysSelected = config.keys.length === KEY_NAMES.length;
+  const harmonicMinor = prompt?.mode === 'minor' && prompt.minorScale === 'harmonic';
 
   return (
     <div className="flex flex-col gap-6">
@@ -222,6 +229,11 @@ export function EarDegreePage() {
             <Badge variant="neutral" size="md">
               {strings.ear.modes[config.level]}
             </Badge>
+            {config.mode === 'minor' && (
+              <Badge variant="neutral" size="md">
+                {config.minorScale === 'harmonic' ? strings.minor.harmonic : strings.minor.natural}
+              </Badge>
+            )}
             {running && ear.progress.total !== null && (
               <Badge variant="primary" size="md">
                 {t(strings.common.question, {
@@ -365,6 +377,38 @@ export function EarDegreePage() {
               )}
               <span>{statusHeadline}</span>
             </p>
+
+            {/* Câu kết định tone (vd i–iv–V7–i ở giọng thứ) */}
+            {prompt.cadence.length > 0 && (
+              <ol
+                aria-label={
+                  prompt.mode === 'minor' ? strings.minor.cadence : strings.ear.replayCadence
+                }
+                data-testid="ear-cadence"
+                className="mt-4 flex flex-wrap items-center justify-center gap-1.5"
+              >
+                {prompt.cadence.map((chord, i) => (
+                  <li
+                    key={`${chord}-${i}`}
+                    className={cn(
+                      'min-w-11 rounded-md border px-2.5 py-1 font-display text-base font-bold',
+                      ear.cadencePlaying
+                        ? 'border-active-border bg-active-soft text-active-text'
+                        : 'border-border bg-surface-muted text-fg-muted',
+                    )}
+                  >
+                    {chord}
+                  </li>
+                ))}
+              </ol>
+            )}
+            {prompt.mode === 'minor' && (
+              <p className="mt-3 text-ui-xs leading-relaxed text-fg-muted">
+                {prompt.minorScale === 'harmonic'
+                  ? `${strings.minor.cadenceHint} · ${strings.minor.leadingTone}`
+                  : strings.minor.cadenceHint}
+              </p>
+            )}
           </div>
 
           {/* 7 nút bậc lớn (1–7) có phím tắt & trạng thái đúng/sai */}
@@ -423,7 +467,9 @@ export function EarDegreePage() {
                   )}
 
                   <span className="font-display text-3xl font-extrabold leading-none tabular-nums sm:text-4xl">
-                    {t(strings.ear.degreeButton, { n: degree })}
+                    {degree === 7 && harmonicMinor
+                      ? '♯7'
+                      : t(strings.ear.degreeButton, { n: degree })}
                   </span>
                   <span className="mt-1.5 text-ui-xs font-medium text-fg-muted truncate max-w-full">
                     {strings.theory.solfege[degree]}
@@ -448,7 +494,7 @@ export function EarDegreePage() {
           >
             {feedback.status === 'correct' && <CheckIcon size={20} className="shrink-0" />}
             {feedback.status === 'wrong' && <CrossIcon size={20} className="shrink-0" />}
-            <span>{buildFeedbackSummary(feedback, prompt.targetLabel)}</span>
+            <span>{buildFeedbackSummary(feedback, prompt.targetLabel, prompt.degreeLabel)}</span>
           </div>
 
           {/* Nút điều khiển phát lại & chuyển câu */}
@@ -574,6 +620,41 @@ export function EarDegreePage() {
               ariaLabel={strings.ear.modeLabel}
               fullWidth
             />
+          </div>
+
+          {/* Giọng trưởng / thứ (T-125) */}
+          <div className="flex flex-col gap-3 border-t border-border pt-5">
+            <span className="text-base font-semibold text-fg">{strings.minor.keyMode}</span>
+            <Tabs
+              items={KEY_MODE_TABS}
+              value={config.mode}
+              onChange={(mode) => setConfig((prev) => ({ ...prev, mode }))}
+              ariaLabel={strings.minor.keyMode}
+              fullWidth
+            />
+            {config.mode === 'minor' && (
+              <fieldset className="flex flex-col gap-2.5">
+                <legend className="mb-2.5 text-ui-sm font-semibold text-fg">
+                  {strings.minor.scaleLabel}
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {MINOR_SCALES.map((sc) => (
+                    <SelectChip
+                      key={sc}
+                      selected={(config.minorScale ?? 'natural') === sc}
+                      onClick={() => setConfig((prev) => ({ ...prev, minorScale: sc }))}
+                    >
+                      {strings.minor[sc]}
+                    </SelectChip>
+                  ))}
+                </div>
+                <p className="text-ui-xs leading-relaxed text-fg-muted">
+                  {config.minorScale === 'harmonic'
+                    ? `${strings.minor.cadenceHint} · ${strings.minor.leadingTone}`
+                    : strings.minor.cadenceHint}
+                </p>
+              </fieldset>
+            )}
           </div>
 
           {/* Các tone được hỏi */}

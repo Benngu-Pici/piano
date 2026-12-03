@@ -1,6 +1,10 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { checkpointLaunch, launchedBlock } from '@/features/practice/plan';
+import {
+  checkpointLaunch,
+  chordDrillConfigFromBlock,
+  launchedBlock,
+} from '@/features/practice/plan';
 import { useTouchPiano } from './useTouchPiano';
 import { Link } from 'react-router-dom';
 import { CHORD_QUALITIES, KEY_NAMES, strings, t, type ChordQuality } from '@/content';
@@ -12,6 +16,8 @@ import {
   type ChordDrillConfig,
   type ChordDrillFeedback,
   type ChordDrillPrompt,
+  type ChordSequenceConfig,
+  type ChordSequenceState,
   type DrillInversion,
 } from '@/features';
 import { isKeyboardFallbackEnabled, midiToLabel, useMidiInput } from '@/io';
@@ -37,15 +43,28 @@ import {
   StopIcon,
   TimerIcon,
   Toast,
+  Toggle,
   type ChordDisplayStatus,
 } from '@/ui';
 import { cn } from '@/ui/cn';
+import {
+  ChordSequenceDetails,
+  ChordSequenceStrip,
+  ChordSequenceSummary,
+} from './ChordSequencePanel';
 import { formatMusicalKey, hasModifierKey, isInteractiveTarget, toggleInList } from './pageUtils';
+import { TouchQualityCard } from './TouchQualityCard';
 
 const INVERSIONS: readonly DrillInversion[] = [0, 1, 2, 3];
 const COUNTS: readonly (number | undefined)[] = [10, 20, 50, undefined];
 const TIME_LIMITS: readonly (number | undefined)[] = [undefined, 3000, 5000, 10000];
 const EMPTY_NOTES: readonly number[] = [];
+const SEQUENCE_LENGTHS: readonly (ChordSequenceConfig['length'] | undefined)[] = [
+  undefined,
+  2,
+  3,
+  4,
+];
 
 /** Phím tắt toàn màn hình: Enter = bắt đầu/tiếp, Esc = dừng, H = gợi ý (tắt khi bật fallback). */
 function useDrillShortcuts(api: ChordDrillApi) {
@@ -82,10 +101,13 @@ const LiveDrillKeyboard = memo(function LiveDrillKeyboard({
   feedback,
   prompt,
   hintShown,
+  hintMidi,
 }: {
   feedback: ChordDrillFeedback;
   prompt: ChordDrillPrompt | null;
   hintShown: boolean;
+  /** Nốt gợi ý thay cho `prompt.targetMidi` (nối hợp âm: thế bấm mượt nhất / gợi ý đang xem). */
+  hintMidi?: readonly number[];
 }) {
   const midi = useMidiInput();
   const keyCount = useSettings((s) => s.keyCount);
@@ -95,9 +117,16 @@ const LiveDrillKeyboard = memo(function LiveDrillKeyboard({
   const range = touchSource ? { low: 48, high: 79 } : KEY_RANGES[keyCount];
 
   const { correctNotes, wrongNotes, hintNotes } = useMemo(() => {
-    const hint = hintShown && prompt ? prompt.targetMidi : EMPTY_NOTES;
+    const hint = hintMidi ?? (hintShown && prompt ? prompt.targetMidi : EMPTY_NOTES);
     if (feedback.status === 'correct') {
-      return { correctNotes: feedback.played, wrongNotes: EMPTY_NOTES, hintNotes: hint };
+      // Nối hợp âm: gợi ý thế bấm hợp âm kế được ưu tiên hơn màu "đúng" của hợp âm vừa đàn
+      // (nốt chung cần giữ vẫn hiện là gợi ý).
+      const hintSet = new Set(hint);
+      const correct =
+        hintMidi && hint.length > 0
+          ? feedback.played.filter((n) => !hintSet.has(n))
+          : feedback.played;
+      return { correctNotes: correct, wrongNotes: EMPTY_NOTES, hintNotes: hint };
     }
     if (feedback.status === 'wrong' && feedback.played.length > 0) {
       if (feedback.reason === 'wrong-inversion') {
@@ -113,7 +142,7 @@ const LiveDrillKeyboard = memo(function LiveDrillKeyboard({
       return { correctNotes: correct, wrongNotes: wrong, hintNotes: hint };
     }
     return { correctNotes: EMPTY_NOTES, wrongNotes: EMPTY_NOTES, hintNotes: hint };
-  }, [feedback, prompt, hintShown]);
+  }, [feedback, prompt, hintShown, hintMidi]);
 
   const heldText = useMemo(
     () => (midi.heldNotes.length > 0 ? midi.heldNotes.map(midiToLabel).join(' · ') : '—'),
@@ -201,17 +230,7 @@ export function ChordDrillPage() {
       checkpoint ? [] : useSettings.getState().preferredKeys,
     );
     const block = launchedBlock(params, 'chordDrill')?.config;
-    return {
-      ...defaults,
-      ...(block && {
-        keys: block.keys,
-        qualities: block.qualities,
-        inversions: block.inversions.filter(
-          (n): n is 0 | 1 | 2 | 3 => n === 0 || n === 1 || n === 2 || n === 3,
-        ),
-        adaptive: true,
-      }),
-    };
+    return block ? chordDrillConfigFromBlock(block, defaults) : defaults;
   });
   const checkpointCount = checkpoint?.count;
   const checkpointWeek = checkpoint?.week.index;
@@ -223,6 +242,7 @@ export function ChordDrillPage() {
     [config, checkpointCount, checkpointWeek],
   );
   const keyboardFallback = useSettings((s) => s.keyboardFallback);
+  const inputIsMidi = useSettings((s) => s.inputSource === 'midi');
   const drill = useChordDrill(exerciseConfig);
   useDrillShortcuts(drill);
 
@@ -232,6 +252,36 @@ export function ChordDrillPage() {
   const practiceRegionRef = useRef<HTMLElement | null>(null);
   const wasStageReadyRef = useRef(false);
   const stageReady = running && prompt !== null;
+  const seq = drill.sequence;
+  const touchEnabled = exerciseConfig.touchQuality === true;
+
+  // Chuỗi vừa xong được giữ lại để người học kịp đọc kết quả khi drill tự sang chuỗi mới.
+  const [lastDone, setLastDone] = useState<ChordSequenceState | null>(null);
+  if (seq?.complete && lastDone !== seq) setLastDone(seq);
+  if (!running && lastDone !== null) setLastDone(null);
+  const seqHasResults = seq?.steps.some((step) => step.voiceLeading !== null) ?? false;
+  const detailsSeq = seq && (seqHasResults || !lastDone) ? seq : lastDone;
+
+  // "Xem gợi ý thế bấm" của một lần đổi hợp âm → tô trên bàn phím (gắn với chuỗi đang xem).
+  const [preview, setPreview] = useState<{
+    seqId: string;
+    key: string;
+    notes: readonly number[];
+  } | null>(null);
+  const activePreview = preview && detailsSeq && preview.seqId === detailsSeq.id ? preview : null;
+  const detailsSeqId = detailsSeq?.id ?? null;
+  const handlePreview = useCallback(
+    (key: string | null, notes: readonly number[]) => {
+      setPreview(key && detailsSeqId ? { seqId: detailsSeqId, key, notes } : null);
+    },
+    [detailsSeqId],
+  );
+  const seqHint = seq?.hint;
+  const hintMidi = useMemo<readonly number[] | undefined>(() => {
+    if (activePreview) return activePreview.notes;
+    if (seqHint && seqHint.length > 0) return drill.hintShown ? seqHint : EMPTY_NOTES;
+    return undefined;
+  }, [activePreview, seqHint, drill.hintShown]);
 
   useEffect(() => {
     if (stageReady && !wasStageReadyRef.current) {
@@ -240,8 +290,10 @@ export function ChordDrillPage() {
     wasStageReadyRef.current = stageReady;
   }, [stageReady]);
 
+  // Nối hợp âm: "đúng" của hợp âm vừa đàn không tô lên hợp âm kế tiếp đang chờ.
+  const chainWaiting = seq !== null && !seq.complete;
   const displayStatus: ChordDisplayStatus =
-    feedback.status === 'correct'
+    feedback.status === 'correct' && !chainWaiting
       ? 'correct'
       : feedback.status === 'wrong'
         ? 'wrong'
@@ -369,10 +421,12 @@ export function ChordDrillPage() {
           aria-label={strings.drill.prompt}
           className="flex flex-col gap-4 focus:outline-none"
         >
+          {seq && <ChordSequenceStrip seq={seq} />}
+
           <ChordDisplay
             symbol={prompt.display}
-            inversionLabel={prompt.inversionLabel}
-            degreeLabel={prompt.keyContext}
+            inversionLabel={seq ? undefined : prompt.inversionLabel}
+            degreeLabel={seq ? seq.steps[seq.current]?.token : prompt.keyContext}
             status={displayStatus}
           />
 
@@ -401,7 +455,11 @@ export function ChordDrillPage() {
             <div className="flex flex-wrap items-center gap-2 text-ui-sm">
               {drill.hintShown && (
                 <Badge variant="hint" withStatusIcon>
-                  {t(strings.drill.hintText, { notes: prompt.noteNames.join(' · ') })}
+                  {seq && seq.hintNames.length > 0
+                    ? t(strings.voiceLeading.suggestionValue, {
+                        voicing: seq.hintNames.join(' · '),
+                      })
+                    : t(strings.drill.hintText, { notes: prompt.noteNames.join(' · ') })}
                 </Badge>
               )}
               {feedback.played.length > 0 && (
@@ -424,7 +482,7 @@ export function ChordDrillPage() {
                 shortcut={keyboardFallback ? undefined : strings.shortcuts.keys.hint}
                 onClick={drill.hint}
               >
-                {strings.common.hint}
+                {seq ? strings.voiceLeading.suggestion : strings.common.hint}
               </Button>
               <Button
                 variant="secondary"
@@ -440,6 +498,22 @@ export function ChordDrillPage() {
               <p className="text-ui-xs text-fg-muted">{strings.drill.hintDisabledByFallback}</p>
             )}
           </div>
+
+          {detailsSeq && (
+            <Card padding="md" className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-display text-base font-semibold text-fg">
+                  {strings.voiceLeading.title}
+                </h2>
+                <span className="text-ui-xs text-fg-muted">{strings.voiceLeading.instruction}</span>
+              </div>
+              <ChordSequenceDetails
+                seq={detailsSeq}
+                previewKey={activePreview?.key ?? null}
+                onPreview={handlePreview}
+              />
+            </Card>
+          )}
         </section>
       )}
 
@@ -482,6 +556,8 @@ export function ChordDrillPage() {
             </Button>
           </div>
 
+          {drill.sequenceStats && <ChordSequenceSummary stats={drill.sequenceStats} />}
+
           {drill.history.length > 0 && (
             <div className="border-t border-border pt-4">
               <h3 className="mb-2.5 text-ui-xs font-mono uppercase tracking-wider text-fg-muted">
@@ -506,7 +582,17 @@ export function ChordDrillPage() {
       )}
 
       {/* Bàn phím piano trực tiếp (tách riêng re-render theo heldNotes) */}
-      <LiveDrillKeyboard feedback={feedback} prompt={prompt} hintShown={drill.hintShown} />
+      <LiveDrillKeyboard
+        feedback={feedback}
+        prompt={prompt}
+        hintShown={drill.hintShown}
+        hintMidi={hintMidi}
+      />
+
+      {/* Chất lượng tiếng đàn (T-126) — chỉ số liệu khi nguồn là MIDI */}
+      {touchEnabled && (running || drill.status === 'finished') && (
+        <TouchQualityCard touch={drill.touch} />
+      )}
 
       {/* Cảnh báo thiết bị MIDI */}
       <MidiMissingNotice />
@@ -553,9 +639,44 @@ export function ChordDrillPage() {
             </div>
           </fieldset>
 
-          {/* Loại hợp âm */}
+          {/* Nối hợp âm (T-125) */}
           <div className="border-t border-border pt-5">
             <fieldset className="flex flex-col gap-3">
+              <legend className="mb-3 text-base font-semibold text-fg">
+                {strings.voiceLeading.lengthLabel}
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {SEQUENCE_LENGTHS.map((n) => (
+                  <ChoiceChip
+                    key={n ?? 'off'}
+                    selected={config.sequence?.length === n}
+                    onClick={() =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        sequence: n === undefined ? undefined : { ...prev.sequence, length: n },
+                      }))
+                    }
+                  >
+                    {n === undefined
+                      ? strings.common.off
+                      : t(strings.voiceLeading.lengthValue, { n })}
+                  </ChoiceChip>
+                ))}
+              </div>
+              <p className="text-ui-xs leading-relaxed text-fg-muted">
+                {config.sequence
+                  ? strings.voiceLeading.instructionLong
+                  : strings.voiceLeading.subtitle}
+              </p>
+            </fieldset>
+          </div>
+
+          {/* Loại hợp âm (bỏ qua khi nối hợp âm) */}
+          <div className="border-t border-border pt-5">
+            <fieldset
+              disabled={config.sequence !== undefined}
+              className="flex flex-col gap-3 disabled:opacity-50"
+            >
               <legend className="mb-3 text-base font-semibold text-fg">
                 {strings.drill.qualities}
               </legend>
@@ -575,9 +696,12 @@ export function ChordDrillPage() {
             </fieldset>
           </div>
 
-          {/* Thế đảo */}
+          {/* Thế đảo (bỏ qua khi nối hợp âm) */}
           <div className="border-t border-border pt-5">
-            <fieldset className="flex flex-col gap-3">
+            <fieldset
+              disabled={config.sequence !== undefined}
+              className="flex flex-col gap-3 disabled:opacity-50"
+            >
               <legend className="mb-3 text-base font-semibold text-fg">
                 {strings.drill.inversions}
               </legend>
@@ -640,6 +764,16 @@ export function ChordDrillPage() {
                 ))}
               </div>
             </fieldset>
+          </div>
+
+          {/* Chất lượng tiếng đàn (T-126) */}
+          <div className="border-t border-border pt-5">
+            <Toggle
+              checked={config.touchQuality === true}
+              onChange={(touchQuality) => setConfig((prev) => ({ ...prev, touchQuality }))}
+              label={strings.touch.title}
+              description={inputIsMidi ? strings.touch.midiOnly : strings.touch.midiOnlyHint}
+            />
           </div>
         </Card>
       )}

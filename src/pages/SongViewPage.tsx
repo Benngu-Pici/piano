@@ -1,10 +1,11 @@
-import { memo, useEffect, useId, useRef, type ReactNode } from 'react';
+import { memo, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { strings, t } from '@/content';
 import {
   songLabelModeName,
   songText,
   useSongView,
+  useTouchQuality,
   type SongChordItem,
   type SongFontScale,
   type SongKeyOption,
@@ -12,7 +13,7 @@ import {
   type SongViewApi,
 } from '@/features';
 import { suspendKeyboardFallback } from '@/io';
-import { SONG_FONT_SCALES } from '@/store/settings';
+import { SONG_FONT_SCALES, useSettings } from '@/store/settings';
 import {
   ArrowLeftIcon,
   Badge,
@@ -27,6 +28,7 @@ import {
   PlusIcon,
   RefreshIcon,
   StarIcon,
+  Toggle,
   type ShortcutItem,
 } from '@/ui';
 import { cn } from '@/ui/cn';
@@ -36,6 +38,7 @@ import {
   isInteractiveTarget,
   normalizeKeyOffset,
 } from './pageUtils';
+import { TouchQualityCard } from './TouchQualityCard';
 
 const LABEL_MODES: readonly SongLabelMode[] = ['name', 'degree', 'roman'];
 const FONT_PREVIEW_PX: Readonly<Record<SongFontScale, number>> = {
@@ -426,6 +429,28 @@ function BackLink() {
   );
 }
 
+/**
+ * Công tắc + thẻ gọn "Chất lượng tiếng đàn" khi đệm hát theo bài (T-126). Tách riêng để snapshot
+ * (~4 lần/giây) không làm re-render cả trang bài hát.
+ */
+const SongTouchQuality = memo(function SongTouchQuality() {
+  const [enabled, setEnabled] = useState(false);
+  const isMidi = useSettings((s) => s.inputSource === 'midi');
+  const touch = useTouchQuality(enabled);
+  return (
+    <div className="flex flex-col gap-3">
+      <Toggle
+        checked={enabled}
+        onChange={setEnabled}
+        label={strings.touch.title}
+        description={isMidi ? strings.touch.midiOnly : strings.touch.midiOnlyHint}
+        size="sm"
+      />
+      {enabled && isMidi && <TouchQualityCard touch={touch} compact />}
+    </div>
+  );
+});
+
 export function SongViewPage() {
   const { id = '' } = useParams<{ id: string }>();
   const v = useSongView(id);
@@ -555,6 +580,8 @@ export function SongViewPage() {
       <SongToolbar v={v} />
 
       <ChordStrip chords={v.chords} degreeMode={degreeMode} degreeSummary={v.degreeSummary} />
+
+      <SongTouchQuality />
 
       {v.parseErrors.length > 0 && (
         <ul

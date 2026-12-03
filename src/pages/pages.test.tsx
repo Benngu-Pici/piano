@@ -1,18 +1,28 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { strings, t } from '@/content';
 import { db } from '@/db/db';
-import { disableKeyboardFallback, enableKeyboardFallback } from '@/io';
+import {
+  disableKeyboardFallback,
+  enableKeyboardFallback,
+  ensureAudio,
+  midiBus,
+  playNote,
+} from '@/io';
 import { useSettings } from '@/store/settings';
 import { AppShell } from './AppShell';
 import { ChordDrillPage } from './ChordDrillPage';
 import { DeviceCheckPage } from './DeviceCheckPage';
 import { EarDegreePage } from './EarDegreePage';
 import { HomePage } from './HomePage';
+import { MelodyEchoPage } from './MelodyEchoPage';
 import { ProgressionQuizPage } from './ProgressionQuizPage';
 import { SongsPage } from './SongsPage';
 import { SongViewPage } from './SongViewPage';
+import { TODO_PAGE_STRINGS } from './pageUtils';
+
+const TODO_ROUND_RESULT = TODO_PAGE_STRINGS.melodyRoundResult;
 
 vi.mock('@/io/audio', () => {
   const done = Promise.resolve();
@@ -487,5 +497,192 @@ describe('SongViewPage', () => {
     );
     const backLinks = screen.getAllByRole('link', { name: strings.nav.songs });
     expect(backLinks.every((l) => l.getAttribute('href') === '/songs')).toBe(true);
+  });
+});
+
+/** Gửi một hợp âm qua bus (nguồn bàn phím máy tính) rồi nhả. */
+function playChordOnBus(notes: readonly number[]) {
+  act(() => {
+    for (const note of notes) {
+      midiBus.emit({
+        type: 'noteon',
+        note,
+        velocity: 80,
+        time: performance.now(),
+        source: 'keyboard',
+      });
+    }
+  });
+  act(() => {
+    for (const note of notes) {
+      midiBus.emit({
+        type: 'noteoff',
+        note,
+        velocity: 0,
+        time: performance.now(),
+        source: 'keyboard',
+      });
+    }
+  });
+}
+
+function hintKeys(container: HTMLElement): number[] {
+  return [...container.querySelectorAll('[data-midi][data-state="hint"]')]
+    .map((el) => Number(el.getAttribute('data-midi')))
+    .sort((a, b) => a - b);
+}
+
+describe('T-127 luồng mới', () => {
+  it('ChordDrill nối hợp âm: hiện dãy bước, hợp âm đang đàn và verdict sau mỗi lần đổi', () => {
+    const { container } = render(
+      <MemoryRouter future={ROUTER_FUTURE}>
+        <ChordDrillPage />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: t(strings.voiceLeading.lengthValue, { n: 2 }) }),
+    );
+    // Loại hợp âm / thế đảo bị bỏ qua khi nối hợp âm
+    expect(
+      (screen.getByRole('group', { name: strings.drill.qualities }) as HTMLFieldSetElement)
+        .disabled,
+    ).toBe(true);
+    expect(
+      screen.getByRole('switch', { name: new RegExp(`^${strings.touch.title}`) }),
+    ).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(strings.common.start) }));
+    const strip = screen.getByTestId('drill-sequence');
+    const steps = strip.querySelectorAll('li');
+    expect(steps.length).toBe(2);
+    expect(steps[0]?.getAttribute('aria-current')).toBe('step');
+    expect(
+      screen.getByText(t(strings.voiceLeading.stepOf, { current: 1, total: 2 })),
+    ).not.toBeNull();
+
+    // Hợp âm 1: bật gợi ý, đàn đúng các nốt gợi ý
+    fireEvent.keyDown(window, { code: 'KeyH' });
+    const first = hintKeys(container);
+    expect(first.length).toBeGreaterThanOrEqual(3);
+    playChordOnBus(first);
+    expect(
+      screen.getByTestId('drill-sequence').querySelectorAll('li')[1]?.getAttribute('aria-current'),
+    ).toBe('step');
+
+    // Hợp âm 2: gợi ý thế bấm mượt nhất → verdict "Mượt"
+    fireEvent.keyDown(window, { code: 'KeyH' });
+    expect(screen.getByTestId('drill-feedback').textContent).toContain(
+      strings.voiceLeading.suggestion,
+    );
+    const second = hintKeys(container);
+    expect(second.length).toBeGreaterThanOrEqual(3);
+    playChordOnBus(second);
+
+    const results = screen.getByTestId('drill-sequence-results');
+    expect(results.textContent).toContain(strings.voiceLeading.verdict.smooth);
+  });
+
+  it('EarDegree giọng thứ: hiện câu kết i–iv–V7–i và ghi chú cadenceHint', () => {
+    render(
+      <MemoryRouter future={ROUTER_FUTURE}>
+        <EarDegreePage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: strings.minor.minorKey }));
+    fireEvent.click(screen.getByRole('button', { name: strings.minor.harmonic }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(strings.common.start) }));
+
+    const cadence = screen.getByTestId('ear-cadence');
+    expect(cadence.querySelectorAll('li').length).toBe(4);
+    expect(cadence.getAttribute('aria-label')).toBe(strings.minor.cadence);
+    expect(screen.getByText(new RegExp(strings.minor.cadenceHint))).not.toBeNull();
+    // Thứ hòa âm: nút bậc 7 là nốt dẫn ♯7
+    expect(screen.getByText('♯7')).not.toBeNull();
+  });
+
+  it('ProgressionQuiz vòng thứ: chọn giọng thứ, đáp án có thẻ "thứ" và La Mã thứ', () => {
+    render(
+      <MemoryRouter future={ROUTER_FUTURE}>
+        <ProgressionQuizPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: strings.minor.minorKey }));
+    const chips = screen.getByRole('group', { name: strings.quiz.progressionsLabel });
+    const chipLabels = [...chips.querySelectorAll('button[aria-pressed]')]
+      .filter((b) => b.textContent !== strings.common.all)
+      .map((b) => b.textContent);
+    expect(chipLabels.length).toBeGreaterThanOrEqual(2);
+    expect(chipLabels.every((label) => label?.includes(strings.minor.minorTag))).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(strings.common.start) }));
+    const options = screen.getByRole('group', { name: strings.quiz.answerModes.choice });
+    expect(within(options).getAllByTestId('minor-tag').length).toBe(
+      options.querySelectorAll('button').length,
+    );
+
+    fireEvent.keyDown(window, { code: 'Digit1' });
+    expect(screen.getByTestId('quiz-reveal-roman').textContent).toMatch(/^thứi/);
+  });
+
+  it('MelodyEcho tiết tấu: chấm từng nốt, hiện sớm/muộn', async () => {
+    useSettings.setState({ inputSource: 'keyboard' });
+    vi.mocked(playNote).mockClear();
+    vi.mocked(ensureAudio).mockResolvedValueOnce({
+      state: 'running',
+      currentTime: 0,
+    } as unknown as AudioContext);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      render(
+        <MemoryRouter future={ROUTER_FUTURE}>
+          <MelodyEchoPage />
+        </MemoryRouter>,
+      );
+      fireEvent.change(screen.getByLabelText(strings.rhythm.rhythmLevelsLabel), {
+        target: { value: 'r1' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: strings.today.start }));
+      await act(async () => {
+        await Promise.resolve();
+      });
+      const scheduled = vi
+        .mocked(playNote)
+        .mock.calls.map(([midi, , opts]) => ({ midi, time: opts?.time ?? 0 }));
+      expect(scheduled.length).toBeGreaterThanOrEqual(3);
+      await act(async () => {
+        vi.advanceTimersByTime(30_000);
+        await Promise.resolve();
+      });
+      expect(screen.getByText(strings.melody.yourTurn)).not.toBeNull();
+
+      // Đúng cao độ, nốt cuối muộn hẳn 0,4 phách (90 BPM)
+      const base = 10_000;
+      act(() => {
+        scheduled.forEach(({ midi, time }, i) => {
+          const late = i === scheduled.length - 1 ? 0.4 * (60_000 / 90) : 0;
+          midiBus.emit({
+            type: 'noteon',
+            note: midi,
+            velocity: 80,
+            time: base + time * 1000 + late,
+            source: 'keyboard',
+          });
+        });
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Chấm câu' }));
+
+      const results = screen.getByTestId('melody-note-results');
+      const verdicts = [...results.querySelectorAll('[data-verdict]')].map((el) =>
+        el.getAttribute('data-verdict'),
+      );
+      expect(verdicts.length).toBe(scheduled.length);
+      expect(verdicts.at(-1)).toBe('late');
+      expect(results.textContent).toContain(strings.rhythm.lateShort);
+      expect(results.textContent).toMatch(/Đúng nhịp \d+\/\d+ nốt/);
+      expect(screen.getByText(TODO_ROUND_RESULT)).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

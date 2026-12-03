@@ -1,6 +1,10 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { checkpointLaunch, launchedBlock } from '@/features/practice/plan';
+import {
+  checkpointLaunch,
+  launchedBlock,
+  progressionQuizConfigFromBlock,
+} from '@/features/practice/plan';
 import { useTouchPiano } from './useTouchPiano';
 import { KEY_NAMES, strings, t } from '@/content';
 import {
@@ -13,6 +17,7 @@ import {
   type ProgressionQuizFeedback,
   type ProgressionQuizPrompt,
   type QuizAnswerMode,
+  type QuizKeyMode,
 } from '@/features';
 import { midiToLabel, useMidiInput } from '@/io';
 import { KEY_RANGES, useSettings } from '@/store/settings';
@@ -53,6 +58,37 @@ const BPM_MAX = 140;
 const BPM_STEP = 5;
 const EMPTY_NOTES: readonly number[] = [];
 const ALL_PROGRESSION_IDS: readonly string[] = QUIZABLE_PROGRESSIONS.map((p) => p.id);
+
+const MINOR_PROGRESSION_IDS: ReadonlySet<string> = new Set(
+  QUIZABLE_PROGRESSIONS.filter((p) => p.mode === 'minor').map((p) => p.id),
+);
+
+type KeyModeChoice = 'major' | 'minor' | 'both';
+const KEY_MODE_TABS: readonly { value: KeyModeChoice; label: string }[] = [
+  { value: 'major', label: strings.minor.majorKey },
+  { value: 'minor', label: strings.minor.minorKey },
+  { value: 'both', label: strings.minor.bothModes },
+];
+const KEY_MODE_VALUES: Record<KeyModeChoice, QuizKeyMode[]> = {
+  major: ['major'],
+  minor: ['minor'],
+  both: ['major', 'minor'],
+};
+
+function keyModeChoice(modes: readonly QuizKeyMode[] | undefined): KeyModeChoice {
+  const set = new Set(modes && modes.length > 0 ? modes : ['major']);
+  if (set.has('major') && set.has('minor')) return 'both';
+  return set.has('minor') ? 'minor' : 'major';
+}
+
+/** Thẻ nhỏ "thứ" cạnh tên vòng giọng thứ (pm-*). */
+function MinorTag({ className }: { className?: string }) {
+  return (
+    <Badge variant="neutral" size="sm" className={className} data-testid="minor-tag">
+      {strings.minor.minorTag}
+    </Badge>
+  );
+}
 
 const MODE_TABS: readonly { value: QuizAnswerMode; label: string }[] = [
   { value: 'choice', label: strings.quiz.answerModes.choice },
@@ -322,7 +358,10 @@ const OptionCards = memo(function OptionCards({
               {i + 1}
             </kbd>
             <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="font-display text-xl font-bold leading-tight">{option.name}</span>
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="font-display text-xl font-bold leading-tight">{option.name}</span>
+                {MINOR_PROGRESSION_IDS.has(option.id) && <MinorTag />}
+              </span>
               <span
                 className={cn(
                   'font-mono text-ui-sm font-semibold tabular-nums',
@@ -431,14 +470,7 @@ export function ProgressionQuizPage() {
       checkpoint ? [] : useSettings.getState().preferredKeys,
     );
     const block = launchedBlock(params, 'progressionQuiz')?.config;
-    return {
-      ...defaults,
-      ...(block && {
-        progressionIds: block.progressionIds,
-        answerMode: block.answerMode,
-        adaptive: true,
-      }),
-    };
+    return block ? progressionQuizConfigFromBlock(block, defaults) : defaults;
   });
   const checkpointCount = checkpoint?.count;
   const checkpointWeek = checkpoint?.week.index;
@@ -474,6 +506,11 @@ export function ProgressionQuizPage() {
     config.progressionIds.length === 0 ? ALL_PROGRESSION_IDS : config.progressionIds;
   const allProgressionsSelected = selectedProgressionIds.length === ALL_PROGRESSION_IDS.length;
   const allKeysSelected = config.keys.length === KEY_NAMES.length;
+  const modeChoice = keyModeChoice(config.modes);
+  const visibleModes = KEY_MODE_VALUES[modeChoice];
+  const visibleProgressions = QUIZABLE_PROGRESSIONS.filter((p) =>
+    visibleModes.includes(p.mode ?? 'major'),
+  );
   const maxChoices = Math.max(2, selectedProgressionIds.length);
 
   const optionCount = prompt?.options.length ?? config.choicesCount;
@@ -646,6 +683,7 @@ export function ProgressionQuizPage() {
               <Badge variant="neutral" size="md">
                 {t(strings.common.keyOf, { key: prompt.keyDisplay })}
               </Badge>
+              {prompt.mode === 'minor' && <MinorTag />}
               {prompt.keyChanged && !answered && (
                 <Badge variant="hint" size="sm" withStatusIcon>
                   {t(strings.ear.keyChanged, { key: prompt.keyDisplay })}
@@ -668,6 +706,15 @@ export function ProgressionQuizPage() {
             {answered && (
               <p data-testid="quiz-reveal" className="text-subtitle font-semibold text-fg">
                 {buildRevealText(prompt)}
+              </p>
+            )}
+            {answered && prompt.mode === 'minor' && (
+              <p
+                data-testid="quiz-reveal-roman"
+                className="flex flex-wrap items-center justify-center gap-2 font-mono text-ui-sm font-semibold text-fg-muted"
+              >
+                <MinorTag />
+                <span>{prompt.degrees.join('–')}</span>
               </p>
             )}
           </div>
@@ -822,6 +869,20 @@ export function ProgressionQuizPage() {
             />
           </div>
 
+          {/* Giọng của vòng (T-125) */}
+          <div className="flex flex-col gap-3 border-t border-border pt-5">
+            <span className="text-base font-semibold text-fg">{strings.minor.modesLabel}</span>
+            <Tabs
+              items={KEY_MODE_TABS}
+              value={modeChoice}
+              onChange={(choice) =>
+                setConfig((prev) => ({ ...prev, modes: [...KEY_MODE_VALUES[choice]] }))
+              }
+              ariaLabel={strings.minor.modesLabel}
+              fullWidth
+            />
+          </div>
+
           {/* Vòng được hỏi */}
           <div className="border-t border-border pt-5">
             <fieldset className="flex flex-col gap-3">
@@ -844,7 +905,7 @@ export function ProgressionQuizPage() {
                 >
                   {strings.common.all}
                 </Button>
-                {QUIZABLE_PROGRESSIONS.map((p) => (
+                {visibleProgressions.map((p) => (
                   <SelectChip
                     key={p.id}
                     selected={selectedProgressionIds.includes(p.id)}
@@ -860,7 +921,7 @@ export function ProgressionQuizPage() {
                       })
                     }
                   >
-                    {p.name}
+                    {p.mode === 'minor' ? `${p.name} · ${strings.minor.minorTag}` : p.name}
                   </SelectChip>
                 ))}
               </div>
