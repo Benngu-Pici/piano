@@ -16,13 +16,12 @@ import {
   gradeVoiceLeading,
   matchesTarget,
   minorProgressionInKey,
-  optimalNextVoicing,
+  suggestNextVoicing,
   parseChordSymbol,
   pitchClass,
   prettyChord,
   prettyKey,
   progressionInKey,
-  RIGHT_HAND_RANGE,
   splitHands,
   standardKey,
   type Key,
@@ -162,26 +161,17 @@ export function nextSequenceQuestion(
 
 /* ---------------------------------------------------------------- voicings / prompts */
 
-/**
- * Right-hand range used for hints: from C4 (the engine's hand split — a lower note would be graded
- * as left hand) up to an octave above the previous right hand (at least C6).
- */
-function hintRange(prevRight: readonly number[]): [number, number] {
-  const lo = RIGHT_HAND_RANGE[0];
-  const top = prevRight[prevRight.length - 1];
-  const hi = top === undefined ? RIGHT_HAND_RANGE[1] : Math.max(RIGHT_HAND_RANGE[1], top + 12);
-  return [lo, hi];
-}
-
-/** Right hand of played notes (engine splitHands). */
-export function rightHand(notes: readonly number[]): number[] {
-  return notes.length === 0 ? [] : splitHands(notes).right;
+/** Right hand of played notes (engine splitHands; `prevRight` = context of the chord before). */
+export function rightHand(notes: readonly number[], prevRight?: readonly number[]): number[] {
+  if (notes.length === 0) return [];
+  return splitHands(notes, prevRight && prevRight.length > 0 ? { prevRight } : {}).right;
 }
 
 /** "Gợi ý thế bấm": smoothest right-hand voicing of `symbol` after `prevRight` ([] = centred). */
 export function suggestVoicing(prevRight: readonly number[], symbol: string): number[] {
   try {
-    return optimalNextVoicing(prevRight, symbol, hintRange(prevRight));
+    // Same search space + hand split as gradeVoiceLeading → the hint is what the grade expects.
+    return suggestNextVoicing(prevRight, symbol);
   } catch {
     return [];
   }
@@ -361,7 +351,9 @@ export function advanceChain(
     return step;
   });
   // next hint from the right hand just played (mic: from the previous hint)
-  const from = played.length > 0 ? rightHand(played) : s.hint;
+  const prevStep = i > 0 ? s.steps[i - 1] : undefined;
+  const prevRight = prevStep && prevStep.played.length > 0 ? rightHand(prevStep.played) : undefined;
+  const from = played.length > 0 ? rightHand(played, prevRight) : s.hint;
   const nextSymbol = steps[next]?.symbol;
   const hint = complete || nextSymbol === undefined ? [] : suggestVoicing(from, nextSymbol);
   return {

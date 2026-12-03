@@ -114,6 +114,27 @@ export function optimalNextVoicing(
   return bestVoicing(fromMidi, chordSymbol, range, () => true);
 }
 
+/**
+ * The voicing {@link gradeVoiceLeading} compares against: smoothest right hand of `chordSymbol`
+ * after `prevRight`, searched in {@link rightHandRangeAfter} and limited to voicings that
+ * {@link splitHands} reads entirely as right hand. Use it for "gợi ý thế bấm" so hint and grade agree.
+ * With an empty `prevRight` it falls back to {@link optimalNextVoicing} (centred in C4..C6).
+ */
+export function suggestNextVoicing(
+  prevRight: readonly number[],
+  chordSymbol: string,
+  opts: Omit<SplitHandsOptions, 'prevRight'> = {},
+): number[] {
+  if (prevRight.length === 0) return optimalNextVoicing([], chordSymbol);
+  const ctx: SplitHandsOptions = { ...opts, prevRight };
+  return bestVoicing(
+    prevRight,
+    chordSymbol,
+    rightHandRangeAfter(prevRight, opts),
+    (v) => splitHands(v, ctx).left.length === 0,
+  );
+}
+
 /** {@link optimalNextVoicing} restricted to voicings accepted by `accept`. */
 function bestVoicing(
   fromMidi: readonly number[],

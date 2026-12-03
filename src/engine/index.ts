@@ -148,6 +148,7 @@ export {
   gradeVoiceLeading,
   heldNotes,
   optimalNextVoicing,
+  suggestNextVoicing,
   RIGHT_HAND_RANGE,
   RIGHT_HAND_REACH,
   rightHandFloor,
