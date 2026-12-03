@@ -1,3 +1,5 @@
+/// <reference lib="dom" />
+// page.evaluate / addInitScript callbacks run in the browser (tsconfig.node.json has no DOM lib).
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
 
 /**
@@ -15,10 +17,31 @@ interface RouteCase {
 
 const ROUTES: readonly RouteCase[] = [
   { path: '/', expectText: /PianoEar/i, ready: true },
-  { path: '/drill', expectText: /hợp âm/i, ready: false, keyboardFallback: true },
-  { path: '/ear', expectText: /bậc|nghe/i, ready: false, keyboardFallback: true },
-  { path: '/device', expectText: /thiết bị/i, ready: false, keyboardFallback: true },
+  // Texts below are page-specific (not also in the nav bar) — from strings.vi.ts.
+  // strings.drill.setupTitle
+  { path: '/drill', expectText: /Thiết lập bài tập/, ready: true, keyboardFallback: true },
+  // strings.ear.subtitle
+  { path: '/ear', expectText: /Nghe cadence định tone/, ready: true, keyboardFallback: true },
+  // strings.device.subtitle
+  {
+    path: '/device',
+    expectText: /Kết nối đàn MIDI và kiểm tra âm thanh/,
+    ready: true,
+    keyboardFallback: true,
+  },
+  // AG-Designer component gallery (src/pages/UiGalleryPage.tsx)
+  { path: '/ui', expectText: /UI Gallery/i, ready: true },
 ];
+
+/** Seeds the persisted settings store so the computer-keyboard fallback is on at boot. */
+async function enableFallback(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      'pianoear-settings',
+      JSON.stringify({ state: { keyboardFallback: true }, version: 1 }),
+    );
+  });
+}
 
 /** Console noise that is not an app bug (e.g. Web MIDI unavailable in headless). */
 const IGNORED_ERRORS: readonly RegExp[] = [/requestMIDIAccess/i, /favicon\.ico/i];
@@ -55,8 +78,10 @@ for (const route of ROUTES) {
     if (route.keyboardFallback) {
       test('accepts computer-keyboard fallback notes without errors', async ({ page }) => {
         const errors = collectErrors(page);
+        await enableFallback(page);
         await page.goto(route.path);
-        await page.locator('body').click();
+        await expect(page.getByText(route.expectText).first()).toBeVisible();
+        await page.locator('h1, h2').first().click();
         // C major triad A+D+G, then a white-key scale.
         await page.keyboard.down('a');
         await page.keyboard.down('d');
