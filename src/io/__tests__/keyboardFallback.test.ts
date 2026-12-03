@@ -3,6 +3,7 @@ import {
   disableKeyboardFallback,
   enableKeyboardFallback,
   getKeyboardOctave,
+  isEditableTarget,
   isKeyboardFallbackEnabled,
   KEYBOARD_MAP,
   keyboardCodeToMidi,
@@ -104,6 +105,33 @@ describe('keyboardFallback', () => {
     expect(events).toHaveLength(0);
     key('keydown', 'KeyF', {}, document.body);
     expect(notes()).toEqual([['noteon', 65]]);
+  });
+
+  it('BUG-005: text-entry inputs block notes, checkbox/radio/range/button do not', () => {
+    const typed = ['text', 'search', 'email', 'url', 'tel', 'password', 'number', 'date', 'bogus'];
+    for (const type of typed) {
+      const el = document.createElement('input');
+      el.setAttribute('type', type);
+      document.body.append(el);
+      expect(isEditableTarget(el)).toBe(true);
+    }
+    const sel = document.createElement('select');
+    document.body.append(sel);
+    expect(isEditableTarget(sel)).toBe(true);
+
+    const nonText = ['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color'];
+    nonText.forEach((type, i) => {
+      const el = document.createElement('input');
+      el.setAttribute('type', type);
+      document.body.append(el);
+      expect(isEditableTarget(el)).toBe(false);
+      key('keydown', 'KeyA', {}, el);
+      key('keyup', 'KeyA', {}, el);
+      expect(events).toHaveLength((i + 1) * 2);
+    });
+    const btn = document.createElement('button');
+    expect(isEditableTarget(btn)).toBe(false);
+    expect(isEditableTarget(null)).toBe(false);
   });
 
   it('ignores modifier shortcuts and unmapped keys', () => {

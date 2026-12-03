@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom';
 import { strings } from '@/content';
 import { bindSettingsEffects } from '@/store/effects';
+import { useSettings } from '@/store/settings';
 
 // Màn hình thô (feature-dev / midi-audio). AG-Designer sẽ thay bằng src/pages/* ở JOB-002.
 const ChordDrillRaw = lazy(() => import('@/features').then((m) => ({ default: m.ChordDrillRaw })));
@@ -17,6 +18,17 @@ const NAV = [
   { to: '/ear', label: strings.nav.ear },
   { to: '/device', label: strings.nav.device },
 ] as const;
+
+function DeviceRoute() {
+  const keyboardFallback = useSettings((s) => s.keyboardFallback);
+  const setKeyboardFallback = useSettings((s) => s.setKeyboardFallback);
+  return (
+    <DeviceCheckRaw
+      keyboardFallback={keyboardFallback}
+      onKeyboardFallbackChange={setKeyboardFallback}
+    />
+  );
+}
 
 function Home() {
   return (
@@ -53,7 +65,7 @@ export function App() {
               <Route path="/" element={<Home />} />
               <Route path="/drill" element={<ChordDrillRaw />} />
               <Route path="/ear" element={<EarDegreeRaw />} />
-              <Route path="/device" element={<DeviceCheckRaw />} />
+              <Route path="/device" element={<DeviceRoute />} />
               <Route path="/ui" element={<UiGalleryPage />} />
             </Routes>
           </Suspense>

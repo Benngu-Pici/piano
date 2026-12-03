@@ -60,12 +60,27 @@ const AUDIO_TEXT: Record<AudioStatus, string> = {
   fallback: D.soundFallback,
 };
 
+export interface DeviceCheckRawProps {
+  /**
+   * Trạng thái fallback bàn phím do nơi khác quản lý (vd. store settings).
+   * Khi truyền vào cùng `onKeyboardFallbackChange`, toggle là controlled: chỉ báo lên,
+   * không tự bật/tắt fallback (effect của store sẽ làm).
+   */
+  keyboardFallback?: boolean;
+  onKeyboardFallbackChange?: (on: boolean) => void;
+}
+
 /** Màn hình kiểm tra thiết bị — bản thô, không style (AG-Designer làm sau). */
-export function DeviceCheckRaw() {
+export function DeviceCheckRaw({
+  keyboardFallback,
+  onKeyboardFallbackChange,
+}: DeviceCheckRawProps = {}) {
   const midi = useMidiInput();
   const [audioStatus, setAudioStatus] = useState<AudioStatus>(getAudioStatus());
   const [vol, setVol] = useState(getVolume());
-  const [kb, setKb] = useState(isKeyboardFallbackEnabled());
+  const [localKb, setLocalKb] = useState(isKeyboardFallbackEnabled());
+  const controlled = onKeyboardFallbackChange !== undefined;
+  const kb = controlled ? (keyboardFallback ?? isKeyboardFallbackEnabled()) : localKb;
   const [playThrough, setPlayThrough] = useState(true);
   const [avgLatency, setAvgLatency] = useState<number | null>(null);
   const [metroOn, setMetroOn] = useState(false);
@@ -120,9 +135,14 @@ export function DeviceCheckRaw() {
   );
 
   const toggleKb = () => {
-    if (kb) disableKeyboardFallback();
-    else enableKeyboardFallback();
-    setKb(!kb);
+    const next = !kb;
+    if (controlled) {
+      onKeyboardFallbackChange(next);
+      return;
+    }
+    if (next) enableKeyboardFallback();
+    else disableKeyboardFallback();
+    setLocalKb(next);
   };
 
   const toggleMetro = async () => {

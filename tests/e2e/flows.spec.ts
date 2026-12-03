@@ -202,7 +202,6 @@ test.describe('Thiết bị (/device) keyboard fallback toggle', () => {
 
   test('turning the fallback on lets A play C4 right away', async ({ page }) => {
     // BUG-005: io/keyboardFallback isEditableTarget() treats the focused checkbox as a text field.
-    test.fail(true, 'BUG-005 — fallback ignores keys while the toggle checkbox has focus');
     await page.goto('/device');
     await toggle(page).check();
     await page.keyboard.down('a');
@@ -212,7 +211,6 @@ test.describe('Thiết bị (/device) keyboard fallback toggle', () => {
 
   test('turning the fallback on is remembered after reload', async ({ page }) => {
     // BUG-006: the toggle calls enableKeyboardFallback() directly, settings store not updated.
-    test.fail(true, 'BUG-006 — toggle not persisted to pianoear-settings');
     await page.goto('/device');
     await toggle(page).check();
     await page.reload();

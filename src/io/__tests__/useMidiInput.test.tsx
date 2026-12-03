@@ -1,10 +1,11 @@
-import { act, render, renderHook, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { midiBus } from '../bus';
 import { heldNotes } from '../heldNotes';
 import { _resetMidiForTests } from '../midiInput';
 import { useMidiInput } from '../useMidiInput';
 import { strings } from '@/content';
 import { DeviceCheckRaw } from '../DeviceCheck';
+import { disableKeyboardFallback, isKeyboardFallbackEnabled } from '../keyboardFallback';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -52,5 +53,39 @@ describe('DeviceCheckRaw', () => {
     render(<DeviceCheckRaw />);
     expect(screen.getByText(strings.device.title)).toBeTruthy();
     expect(screen.getByText(new RegExp(strings.device.statusUnsupported))).toBeTruthy();
+  });
+
+  const kbBox = () =>
+    screen.getByRole('checkbox', {
+      name: new RegExp(strings.device.fallbackKeyboard),
+    }) as HTMLInputElement;
+
+  it('BUG-006: keyboard fallback toggle is controlled when props are given', () => {
+    disableKeyboardFallback();
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <DeviceCheckRaw keyboardFallback={false} onKeyboardFallbackChange={onChange} />,
+    );
+    expect(kbBox().checked).toBe(false);
+    fireEvent.click(kbBox());
+    expect(onChange).toHaveBeenCalledWith(true);
+    // Controlled: không tự bật fallback, không tự đổi checkbox.
+    expect(isKeyboardFallbackEnabled()).toBe(false);
+    expect(kbBox().checked).toBe(false);
+    rerender(<DeviceCheckRaw keyboardFallback onKeyboardFallbackChange={onChange} />);
+    expect(kbBox().checked).toBe(true);
+    fireEvent.click(kbBox());
+    expect(onChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('keyboard fallback toggle is local when uncontrolled', () => {
+    disableKeyboardFallback();
+    render(<DeviceCheckRaw />);
+    fireEvent.click(kbBox());
+    expect(isKeyboardFallbackEnabled()).toBe(true);
+    expect(kbBox().checked).toBe(true);
+    fireEvent.click(kbBox());
+    expect(isKeyboardFallbackEnabled()).toBe(false);
+    disableKeyboardFallback();
   });
 });

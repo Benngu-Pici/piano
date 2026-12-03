@@ -66,12 +66,47 @@ interface FallbackState {
 
 let current: FallbackState | null = null;
 
-/** Bỏ qua phím khi đang gõ trong ô nhập. */
+/** Các `<input type>` nhập chữ — phím gõ vào đây không được thành nốt. */
+const TEXT_INPUT_TYPES = new Set([
+  'text',
+  'search',
+  'email',
+  'url',
+  'tel',
+  'password',
+  'number',
+  'date',
+  'datetime-local',
+  'month',
+  'week',
+  'time',
+]);
+/** Các `<input type>` không nhập chữ (checkbox, radio, range, nút…) — không chặn nốt. */
+const NON_TEXT_INPUT_TYPES = new Set([
+  'checkbox',
+  'radio',
+  'range',
+  'button',
+  'submit',
+  'reset',
+  'image',
+  'color',
+  'file',
+  'hidden',
+]);
+
+/** Bỏ qua phím khi đang gõ trong ô nhập chữ (checkbox/radio/range/nút thì không). */
 export function isEditableTarget(t: EventTarget | null): boolean {
   if (!t || typeof (t as Element).tagName !== 'string') return false;
   const el = t as HTMLElement;
   const tag = el.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag === 'INPUT') {
+    const type = (el.getAttribute('type') ?? 'text').toLowerCase();
+    if (TEXT_INPUT_TYPES.has(type)) return true;
+    // type lạ/không hợp lệ → trình duyệt coi là text.
+    return !NON_TEXT_INPUT_TYPES.has(type);
+  }
   return el.isContentEditable === true || el.getAttribute?.('contenteditable') === 'true';
 }
 

@@ -75,4 +75,4 @@ export {
   type ClockContext,
 } from './metronome';
 export { midiToLabel } from './noteName';
-export { DeviceCheckRaw } from './DeviceCheck';
+export { DeviceCheckRaw, type DeviceCheckRawProps } from './DeviceCheck';
