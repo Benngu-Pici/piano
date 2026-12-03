@@ -19,3 +19,14 @@ export { ProgressionQuizRaw } from './progressionQuiz/ProgressionQuizRaw';
 export { defaultProgressionQuizConfig, QUIZABLE_PROGRESSIONS } from './progressionQuiz/generator';
 export type { ProgressionQuizDeps } from './progressionQuiz/controller';
 export type { QuizAudio } from './progressionQuiz/audio';
+
+export * from './songs/contract';
+export { useSongLibrary } from './songs/useSongLibrary';
+export type { SongLibraryOptions } from './songs/useSongLibrary';
+export { useSongView } from './songs/useSongView';
+export type { SongViewOptions } from './songs/useSongView';
+export { SongsRaw } from './songs/SongsRaw';
+export type { SongsRawProps } from './songs/SongsRaw';
+export { SongViewRaw } from './songs/SongViewRaw';
+export type { SongViewRawProps } from './songs/SongViewRaw';
+export { labelModeName as songLabelModeName, songText } from './songs/messages';

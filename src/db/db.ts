@@ -13,6 +13,13 @@ import type { Activity } from '@/content';
  * - `practiceLog` minutes practised per local day (pk `date` = 'YYYY-MM-DD')
  * - `settings`    key/value store for data that should not live in localStorage
  * - `songs`       user songs (ChordPro) — used from S4
+ *
+ * v2 (T-071, F4 Kho bài):
+ * - `songs` rows reshaped to {@link SongRow}: `key` → `originalKey`, `userKey` → `yourKey`, plus
+ *   `artist?`, `transpose` (last offset shown, −11..11) and `labelMode`. The upgrade derives
+ *   `transpose` from the old `userKey` (0 when none) and sets `labelMode: 'name'`.
+ * - `songPrefs` (pk `songId`) — per-song view prefs ({@link SongPrefRow}) for the read-only
+ *   SAMPLE songs shipped in `@/content` (user songs keep their prefs on their own row).
  */
 
 /** Feature that produced a row (same ids as roadmap activities). */
@@ -84,15 +91,34 @@ export interface SettingRow {
   value: JsonValue;
 }
 
+/** How chord symbols are labelled in the song view (C → 'C' | '1' | 'I'). */
+export type SongLabelMode = 'name' | 'degree' | 'roman';
+
+/** A user song (v2 shape). */
 export interface SongRow {
   id: string;
   title: string;
-  /** Original key, e.g. 'C', 'Eb'. */
-  key: string;
+  artist?: string;
+  /** ChordPro source as typed by the user (in the original key). */
   chordpro: string;
-  /** User's preferred key for this song ("tone của bạn"), null = original. */
-  userKey: string | null;
+  /** Original key, e.g. 'C', 'Eb', 'Am' (from `{key:}` or detected from the chords). */
+  originalKey: string;
+  /** User's preferred key for this song ("tone của bạn"), same mode as the original; null = none. */
+  yourKey: string | null;
+  /** Saved transpose offset in semitones (−11..11) — the view reopens at this offset. */
+  transpose: number;
+  labelMode: SongLabelMode;
   createdAt: number;
+  updatedAt: number;
+}
+
+/** View prefs of a read-only sample song (`songPrefs` table, v2). */
+export interface SongPrefRow {
+  /** Sample song id (from `@/content` songs). */
+  songId: string;
+  yourKey: string | null;
+  transpose: number;
+  labelMode: SongLabelMode;
   updatedAt: number;
 }
 
@@ -102,6 +128,7 @@ export type PianoEarDB = Dexie & {
   practiceLog: EntityTable<PracticeLogRow, 'date'>;
   settings: EntityTable<SettingRow, 'key'>;
   songs: EntityTable<SongRow, 'id'>;
+  songPrefs: EntityTable<SongPrefRow, 'songId'>;
 };
 
 export const DB_NAME = 'pianoear';
@@ -116,7 +143,60 @@ export function createDb(name: string = DB_NAME): PianoEarDB {
     settings: 'key',
     songs: 'id, title, updatedAt',
   });
+  d.version(2)
+    .stores({ songPrefs: 'songId' })
+    .upgrade((tx) =>
+      tx
+        .table('songs')
+        .toCollection()
+        .modify((row: Record<string, unknown>) => {
+          Object.assign(row, migrateSongRowV1(row));
+          delete row.key;
+          delete row.userKey;
+        }),
+    );
   return d;
+}
+
+const PC: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+/** Pitch class of a key/tonic string ('Eb', 'F#m', 'Bb minor'), null if unreadable. */
+function tonicPc(key: string): number | null {
+  const m = /^\s*([A-Ga-g])([#b♯♭]?)/.exec(key);
+  const letter = m?.[1]?.toUpperCase();
+  if (!m || letter === undefined) return null;
+  const base = PC[letter] ?? 0;
+  const acc = m[2] === '#' || m[2] === '♯' ? 1 : m[2] === 'b' || m[2] === '♭' ? -1 : 0;
+  return (((base + acc) % 12) + 12) % 12;
+}
+
+/**
+ * v1 → v2 song fields (pure, exported for tests). `transpose` = shortest offset original →
+ * userKey (−5..6), 0 when there is no (readable) userKey.
+ */
+export function migrateSongRowV1(
+  row: Readonly<Record<string, unknown>>,
+): Pick<SongRow, 'originalKey' | 'yourKey' | 'transpose' | 'labelMode'> {
+  const originalKey =
+    typeof row.originalKey === 'string'
+      ? row.originalKey
+      : typeof row.key === 'string'
+        ? row.key
+        : 'C';
+  const yourKey =
+    typeof row.yourKey === 'string'
+      ? row.yourKey
+      : typeof row.userKey === 'string'
+        ? row.userKey
+        : null;
+  const from = tonicPc(originalKey);
+  const to = yourKey === null ? null : tonicPc(yourKey);
+  let transpose = 0;
+  if (from !== null && to !== null) {
+    transpose = (((to - from) % 12) + 12) % 12;
+    if (transpose > 6) transpose -= 12;
+  }
+  return { originalKey, yourKey, transpose, labelMode: 'name' };
 }
 
 /** Shared app database. */

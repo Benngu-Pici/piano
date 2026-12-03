@@ -5,6 +5,9 @@ import { KEY_NAMES, type KeyName } from '@/content';
 /** Supported keyboard sizes. */
 export type KeyCount = 61 | 76 | 88;
 export type Theme = 'dark' | 'light';
+/** Font scale of the song view (Kho bài, F4). */
+export type SongFontScale = 1 | 1.25 | 1.5 | 2;
+export const SONG_FONT_SCALES: readonly SongFontScale[] = [1, 1.25, 1.5, 2];
 
 /** MIDI range drawn for each keyboard size (61: C2–C7, 76: E1–G7, 88: A0–C8). */
 export const KEY_RANGES: Readonly<Record<KeyCount, { low: number; high: number }>> = {
@@ -31,6 +34,8 @@ export interface SettingsData {
   preferredKeys: KeyName[];
   /** Selected MIDI input id, null = all inputs. */
   midiInputId: string | null;
+  /** Lyric/chord font scale of the song view (persisted, shared by all songs). */
+  songFontScale: SongFontScale;
 }
 
 export interface SettingsActions {
@@ -45,6 +50,7 @@ export interface SettingsActions {
   setShowNoteNames(on: boolean): void;
   setPreferredKeys(keys: KeyName[]): void;
   setMidiInputId(id: string | null): void;
+  setSongFontScale(scale: SongFontScale): void;
   reset(): void;
 }
 
@@ -59,12 +65,15 @@ export const DEFAULT_SETTINGS: Readonly<SettingsData> = {
   showNoteNames: false,
   preferredKeys: [],
   midiInputId: null,
+  songFontScale: 1,
 };
 
 export const SETTINGS_STORAGE_KEY = 'pianoear-settings';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const isKeyCount = (n: unknown): n is KeyCount => n === 61 || n === 76 || n === 88;
+const isSongFontScale = (n: unknown): n is SongFontScale =>
+  (SONG_FONT_SCALES as readonly unknown[]).includes(n);
 const isKeyName = (k: unknown): k is KeyName =>
   typeof k === 'string' && (KEY_NAMES as readonly string[]).includes(k);
 
@@ -85,6 +94,7 @@ export function sanitizeSettings(patch: Partial<Record<keyof SettingsData, unkno
     out.preferredKeys = [...new Set(patch.preferredKeys.filter(isKeyName))];
   if (patch.midiInputId === null || typeof patch.midiInputId === 'string')
     out.midiInputId = patch.midiInputId;
+  if (isSongFontScale(patch.songFontScale)) out.songFontScale = patch.songFontScale;
   return out;
 }
 
@@ -103,6 +113,7 @@ export const useSettings = create<SettingsState>()(
       setShowNoteNames: (showNoteNames) => set({ showNoteNames }),
       setPreferredKeys: (preferredKeys) => set(sanitizeSettings({ preferredKeys })),
       setMidiInputId: (midiInputId) => set({ midiInputId }),
+      setSongFontScale: (songFontScale) => set(sanitizeSettings({ songFontScale })),
       reset: () => set({ ...DEFAULT_SETTINGS }),
     }),
     {
@@ -118,6 +129,7 @@ export const useSettings = create<SettingsState>()(
         showNoteNames: s.showNoteNames,
         preferredKeys: s.preferredKeys,
         midiInputId: s.midiInputId,
+        songFontScale: s.songFontScale,
       }),
       // Drop anything invalid coming from storage (older versions, manual edits).
       merge: (persisted, current) => ({

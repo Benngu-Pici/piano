@@ -25,14 +25,15 @@ beforeEach(async () => {
 });
 
 describe('db', () => {
-  it('has the v1 schema', () => {
+  it('has the v2 schema', () => {
     expect(db.name).toBe('pianoear');
-    expect(db.verno).toBe(1);
+    expect(db.verno).toBe(2);
     expect(db.tables.map((t) => t.name).sort()).toEqual([
       'attempts',
       'practiceLog',
       'sessions',
       'settings',
+      'songPrefs',
       'songs',
     ]);
   });
