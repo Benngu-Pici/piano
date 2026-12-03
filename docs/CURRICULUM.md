@@ -74,3 +74,14 @@ Mốc kiểm tra cuối tuần (cùng định dạng, app ghi điểm): 20 câu 
 | T-107 | Metronome + điệu đệm (F5) | |
 | T-108 | Đồng bộ nhiều thiết bị (Supabase, đăng nhập) | |
 | T-109 | PWA + deploy GitHub Pages | |
+
+## Điều chỉnh sau góp ý giáo viên (4/12/2026)
+
+| Góp ý | Xử lý | Task |
+|---|---|---|
+| Giọng thứ lép vế | La Mã giọng thứ (i, iv, V7, VI, III, VII, bass đảo), cadence i–iv–V7–i, giai điệu thứ hòa âm (♯7), vòng thứ V-pop (i–VI–III–VII, Andalusian, bass chromatic xuống) | T-120, T-124 |
+| Thiếu bài nối hợp âm | Chế độ nối 2–4 hợp âm: chấm đúng hợp âm + độ mượt (giữ nốt chung, dịch chuyển tối thiểu) | T-120, T-125 |
+| Tuần 1–2 quá gắt | Tuần 1–2: 6 tone hay gặp (C G F D B♭ A + thứ song song); tuần 3–4 phủ đủ 12 tone | T-123 |
+| Giáo trình quá cơ bản | Viết lại cho người có nền 5 năm: tone có dấu hóa, gam thứ hòa âm, mẫu đệm thực chiến, đảo phách | T-123 |
+| Giai điệu chưa có tiết tấu | Cấp tiết tấu r1–r5 (móc, chấm dôi, đảo phách, chùm ba), chấm cao độ + tiết tấu | T-120, T-126 |
+| Chưa dùng velocity/pedal | Đo cân bằng hai tay, hợp âm trầm đục, pedal nhòe khi đổi hợp âm (chỉ MIDI) | T-122, T-125 |
