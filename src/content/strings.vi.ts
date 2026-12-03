@@ -383,6 +383,17 @@ export const strings = {
     playBackProgress: 'Hợp âm {current}/{total}',
     hintText: 'Theo dõi nốt bass: nó đi lên hay đi xuống?',
     chooseAtLeastTwo: 'Chọn ít nhất 2 vòng để đố',
+    keysPool: 'Các tone được hỏi',
+    tempo: 'Tốc độ (BPM)',
+    questionCount: 'Số câu',
+    endless: 'Không giới hạn',
+    choicesCount: 'Số đáp án',
+    playBassToggle: 'Phát kèm bass',
+    answerWithKeys: 'Bấm phím 1–{n} hoặc bấm vào đáp án',
+    wrongChord: 'Chưa đúng hợp âm {n}, thử lại',
+    giveUp: 'Xem đáp án',
+    skipped: 'Đã bỏ qua',
+    noKeys: 'Chọn ít nhất một tone',
   },
 
   songs: {
