@@ -12,3 +12,10 @@ export { EarDegreeRaw } from './earDegree/EarDegreeRaw';
 export { defaultEarDegreeConfig, DEFAULT_EAR_RANGES, ALL_DEGREES } from './earDegree/generator';
 export type { EarDegreeDeps } from './earDegree/controller';
 export type { EarAudio } from './earDegree/audio';
+
+export * from './progressionQuiz/contract';
+export { useProgressionQuiz } from './progressionQuiz/useProgressionQuiz';
+export { ProgressionQuizRaw } from './progressionQuiz/ProgressionQuizRaw';
+export { defaultProgressionQuizConfig, QUIZABLE_PROGRESSIONS } from './progressionQuiz/generator';
+export type { ProgressionQuizDeps } from './progressionQuiz/controller';
+export type { QuizAudio } from './progressionQuiz/audio';
