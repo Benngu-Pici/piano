@@ -82,6 +82,7 @@ const ROMAN_LOWER_SUFFIX: Readonly<Record<string, ChordQuality>> = {
   '7': 'm7',
   '6': 'm6',
   add9: 'madd9',
+  '9': 'm9',
   '°': 'dim',
   o: 'dim',
   '°7': 'dim7',
@@ -236,7 +237,16 @@ export function toDegree(chord: string, key: Key | string): string {
   return `${refLabel(r)}${suffix}${bass}`;
 }
 
-const MINOR_FAMILY: readonly ChordQuality[] = ['m', 'dim', 'm6', 'm7', 'm7b5', 'dim7', 'madd9'];
+const MINOR_FAMILY: readonly ChordQuality[] = [
+  'm',
+  'dim',
+  'm6',
+  'm7',
+  'm7b5',
+  'dim7',
+  'madd9',
+  'm9',
+];
 const ROMAN_SUFFIX: Readonly<Partial<Record<ChordQuality, string>>> = {
   m: '',
   dim: '°',
@@ -246,6 +256,7 @@ const ROMAN_SUFFIX: Readonly<Partial<Record<ChordQuality, string>>> = {
   m7b5: 'ø7',
   dim7: '°7',
   madd9: 'add9',
+  m9: '9',
 };
 
 /**

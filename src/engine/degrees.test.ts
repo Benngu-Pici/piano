@@ -183,3 +183,14 @@ describe('randomKey', () => {
     expect(() => randomKey([])).toThrow();
   });
 });
+
+describe('9th chords in degrees', () => {
+  it('parses and names m9 / 9 / maj9', () => {
+    expect(parseDegree('ii9')).toMatchObject({ degree: 2, quality: 'm9' });
+    expect(parseDegree('V9')).toMatchObject({ degree: 5, quality: '9' });
+    expect(parseDegree('2m9')).toMatchObject({ degree: 2, quality: 'm9' });
+    expect(toRoman('Dm9', 'C')).toBe('ii9');
+    expect(toRoman('G9', 'C')).toBe('V9');
+    expect(toRoman('Fmaj9', 'C')).toBe('IVmaj9');
+  });
+});

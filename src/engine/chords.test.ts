@@ -211,3 +211,64 @@ describe('prettyChord', () => {
     expect(prettyChord('N.C.')).toBe('N.C.');
   });
 });
+
+describe('9th chords (BUG-004)', () => {
+  const id = (notes: number[]) => identifyChord(notes)?.symbol ?? null;
+
+  it('C2 + E4 G4 Bb4 D5 → C9, not Em7b5/C', () => {
+    expect(identifyChord([48, 64, 67, 70, 74])).toMatchObject({
+      symbol: 'C9',
+      root: 'C',
+      quality: '9',
+      inversion: 0,
+      omitted5: false,
+    });
+  });
+
+  it('names maj9 and m9 in root position and close voicing', () => {
+    expect(id([48, 64, 67, 71, 74])).toBe('Cmaj9');
+    expect(id([50, 65, 69, 72, 76])).toBe('Dm9');
+    expect(id([60, 62, 64, 67, 70])).toBe('C9');
+    expect(id([45, 60, 64, 67, 71])).toBe('Am9');
+  });
+
+  it('recognises 9th chords without a 5th unless disabled', () => {
+    expect(identifyChord([48, 64, 70, 74])).toMatchObject({ symbol: 'C9', omitted5: true });
+    expect(id([48, 64, 71, 74])).toBe('Cmaj9');
+    expect(id([48, 63, 70, 74])).toBe('Cm9');
+    expect(identifyChord([48, 64, 70, 74], { allowOmit5: false })).toBeNull();
+  });
+
+  it('reports 9th-chord inversions and 9th in the bass as slash', () => {
+    expect(identifyChord([52, 60, 67, 70, 74])).toMatchObject({ symbol: 'C9/E', inversion: 1 });
+    expect(identifyChord([58, 62, 64, 67, 72])).toMatchObject({ symbol: 'C9/Bb', inversion: 3 });
+    expect(identifyChord([38, 60, 64, 67, 70])).toMatchObject({
+      symbol: 'C9/D',
+      inversion: 'slash',
+    });
+  });
+
+  it('keeps a slash reading when the bass is not a single low note', () => {
+    // Bass C sits a whole step under D: no single-bass rule, but C9 still wins on rank.
+    expect(id([60, 62, 64, 67, 70])).toBe('C9');
+    // Single low bass that roots nothing supported → slash reading as before.
+    expect(id([43, 57, 60, 64])).toBe('Am7/G');
+  });
+
+  it('parses, spells and voices 9th chords', () => {
+    expect(parseChordSymbol('CM9')?.symbol).toBe('Cmaj9');
+    expect(parseChordSymbol('C-9')?.symbol).toBe('Cm9');
+    expect(parseChordSymbol('B♭9')?.symbol).toBe('Bb9');
+    expect(chordNotes('Ebmaj9')).toEqual(['Eb', 'G', 'Bb', 'D', 'F']);
+    expect(chordToMidi('C9')).toEqual([60, 64, 67, 70, 74]);
+    expect(chordToMidi('C9', 3)).toEqual([70, 72, 74, 76, 79]);
+    expect(() => chordToMidi('C9', 'slash')).toThrow();
+    expect(chordToMidi('C9/D')).toEqual([50, 60, 64, 67, 70, 74]);
+  });
+
+  it('matchesTarget handles 9th chords with optional omitted 5th', () => {
+    expect(matchesTarget([48, 64, 70, 74], { symbol: 'C9' }).reason).toBe('missing-notes');
+    expect(matchesTarget([48, 64, 70, 74], { symbol: 'C9' }, { allowOmit5: true }).ok).toBe(true);
+    expect(matchesTarget([52, 60, 67, 70, 74], { symbol: 'C9', inversion: 1 }).ok).toBe(true);
+  });
+});

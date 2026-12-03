@@ -27,7 +27,10 @@ export type ChordQuality =
   | 'dim7'
   | '7sus4'
   | 'add9'
-  | 'madd9';
+  | 'madd9'
+  | '9'
+  | 'maj9'
+  | 'm9';
 
 /** 0 = root position, 1..3 = inversion, 'slash' = bass is not a positional chord tone. */
 export type Inversion = 0 | 1 | 2 | 3 | 'slash';

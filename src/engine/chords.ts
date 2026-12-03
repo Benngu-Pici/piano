@@ -49,12 +49,18 @@ export const QUALITIES: Readonly<Record<ChordQuality, QualityDef>> = {
   '7sus4': def(['1P', '4P', '5P', '7m'], 2),
   add9: def(['1P', '3M', '5P', '9M'], 2, 3),
   madd9: def(['1P', '3m', '5P', '9M'], 2, 3),
+  '9': def(['1P', '3M', '5P', '7m', '9M'], 2, 4),
+  maj9: def(['1P', '3M', '5P', '7M', '9M'], 2, 4),
+  m9: def(['1P', '3m', '5P', '7m', '9M'], 2, 4),
 };
 
 const QUALITY_LIST = Object.keys(QUALITIES) as ChordQuality[];
 
-/** 7th chords whose perfect 5th may be omitted. */
-const OMIT5_QUALITIES: readonly ChordQuality[] = ['7', 'maj7', 'm7'];
+/** 7th / 9th chords whose perfect 5th may be omitted. */
+const OMIT5_QUALITIES: readonly ChordQuality[] = ['7', 'maj7', 'm7', '9', 'maj9', 'm9'];
+
+/** Minimum gap (semitones) between the lowest note and the next one for a "single bass". */
+const SINGLE_BASS_GAP = 5;
 
 /** Accepted spellings of each quality suffix (after ♭/♯ normalisation). */
 export const QUALITY_ALIASES: Readonly<Record<string, ChordQuality>> = {
@@ -97,6 +103,14 @@ export const QUALITY_ALIASES: Readonly<Record<string, ChordQuality>> = {
   madd9: 'madd9',
   'm(add9)': 'madd9',
   madd2: 'madd9',
+  '9': '9',
+  maj9: 'maj9',
+  M9: 'maj9',
+  ma9: 'maj9',
+  Δ9: 'maj9',
+  m9: 'm9',
+  min9: 'm9',
+  '-9': 'm9',
 };
 
 const LOOSE_CHORD = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/;
@@ -180,7 +194,7 @@ export function chordToMidi(symbol: string, inversion: Inversion = 0, octave = 4
 export interface IdentifyOptions {
   /** Spell names according to this key. */
   key?: Key;
-  /** Recognise 7/maj7/m7 chords played without their 5th. Default true. */
+  /** Recognise 7/maj7/m7/9/maj9/m9 chords played without their 5th. Default true. */
   allowOmit5?: boolean;
 }
 
@@ -253,7 +267,8 @@ function keyHas(key: Key, pc: number): boolean {
 /**
  * Names the chord formed by MIDI notes. Octave spread and doubled notes are ignored; the lowest
  * note is the bass. Ties are broken by preferring root position, then simpler qualities
- * (C E G A over C → C6, over A → Am7). Returns null for fewer than 3 distinct pitch classes or
+ * (C E G A over C → C6, over A → Am7). A single low bass (≥ 5 semitones below the next note)
+ * that is the root of a supported quality always wins over slash readings (C2 + E G Bb D → C9). Returns null for fewer than 3 distinct pitch classes or
  * an unrecognised set.
  */
 export function identifyChord(
@@ -273,8 +288,14 @@ export function identifyChord(
   if (bassCount === 1 && pcs.length >= 4) {
     collect(mask & ~(1 << bassPc), bassPc, allowOmit5, true, opts.key, candidates);
   }
+  // A lone low bass (gap ≥ SINGLE_BASS_GAP to the next note) that roots a supported chord is
+  // read as that root: C2 + E G Bb D → C9, never Em7b5/C.
+  const sorted = [...midiNotes].sort((a, b) => a - b);
+  const gap = (sorted[1] ?? lowest) - lowest;
+  const rooted = candidates.filter((c) => c.inversion === 0 && c.rootPc === bassPc);
+  const pool = gap >= SINGLE_BASS_GAP && rooted.length > 0 ? rooted : candidates;
   let best: Candidate | undefined;
-  for (const c of candidates) if (!best || c.score < best.score) best = c;
+  for (const c of pool) if (!best || c.score < best.score) best = c;
   if (!best) return null;
 
   const root = spellPitchClass(best.rootPc, opts.key);
@@ -294,7 +315,7 @@ export function identifyChord(
 }
 
 export interface MatchOptions {
-  /** Accept 7/maj7/m7 chords played without the 5th. Default false. */
+  /** Accept 7/maj7/m7/9/maj9/m9 chords played without the 5th. Default false. */
   allowOmit5?: boolean;
 }
 
