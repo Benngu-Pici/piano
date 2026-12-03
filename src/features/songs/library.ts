@@ -13,7 +13,7 @@ import {
 } from '@/db/db';
 import { keyToString, parseChordPro, parseKey, prettyKey, songKey } from '@/engine';
 import type { SongDraft, SongEditorError, SongListItem } from './contract';
-import { draftError, parseErrorMessage } from './messages';
+import { draftError, hasBlockingError, parseErrorMessage } from './messages';
 import { offsetBetween, wrapOffset } from './songMath';
 
 /* ------------------------------------------------------------------ */
@@ -21,7 +21,10 @@ import { offsetBetween, wrapOffset } from './songMath';
 /* ------------------------------------------------------------------ */
 
 export interface DraftValidation {
+  /** Errors and warnings; only `severity: 'error'` blocks saving. */
   errors: SongEditorError[];
+  /** True when no error blocks saving (unknown-chord warnings are allowed). */
+  valid: boolean;
   /** Field title, else `{title:}`; '' when none. */
   title: string;
   artist: string | null;
@@ -29,12 +32,16 @@ export interface DraftValidation {
   originalKey: string | null;
 }
 
-/** Validates a draft with `parseChordPro`: parse errors (line + reason), title, non-empty text. */
+/**
+ * Validates a draft with `parseChordPro`: parse problems (line + reason), title, non-empty text.
+ * Unknown chord symbols are warnings (BUG-014): they do not make the draft invalid.
+ */
 export function validateDraft(draft: SongDraft): DraftValidation {
   const text = draft.chordpro;
   if (text.trim() === '') {
     return {
       errors: [draftError('empty')],
+      valid: false,
       title: draft.title.trim(),
       artist: draft.artist.trim() || null,
       originalKey: null,
@@ -45,7 +52,8 @@ export function validateDraft(draft: SongDraft): DraftValidation {
   const title = draft.title.trim() || parsed.meta.title?.trim() || '';
   if (title === '') errors.push(draftError('missing-title'));
   const artist = draft.artist.trim() || parsed.meta.artist?.trim() || null;
-  return { errors, title, artist, originalKey: keyToString(songKey(parsed)) };
+  const originalKey = keyToString(songKey(parsed));
+  return { errors, valid: !hasBlockingError(errors), title, artist, originalKey };
 }
 
 /* ------------------------------------------------------------------ */
@@ -130,11 +138,13 @@ export class SongValidationError extends Error {
 
 function validOrThrow(draft: SongDraft): DraftValidation & { originalKey: string } {
   const v = validateDraft(draft);
-  if (v.errors.length > 0 || v.originalKey === null) throw new SongValidationError(v.errors);
+  if (!v.valid || v.originalKey === null) {
+    throw new SongValidationError(v.errors.filter((e) => e.severity === 'error'));
+  }
   return { ...v, originalKey: v.originalKey };
 }
 
-/** Adds a user song; throws {@link SongValidationError} when the draft is invalid. */
+/** Adds a user song; throws {@link SongValidationError} when the draft has a blocking error. */
 export async function createSong(
   draft: SongDraft,
   now: number = Date.now(),

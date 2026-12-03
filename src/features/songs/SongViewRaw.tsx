@@ -181,7 +181,9 @@ export function SongViewRaw({ songId, onBack }: SongViewRawProps) {
       {v.parseErrors.length > 0 && (
         <ul role="alert">
           {v.parseErrors.map((e, i) => (
-            <li key={i}>{e.message}</li>
+            <li key={i} data-severity={e.severity}>
+              {e.message}
+            </li>
           ))}
         </ul>
       )}

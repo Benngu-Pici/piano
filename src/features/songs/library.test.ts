@@ -30,6 +30,7 @@ describe('validateDraft', () => {
   it('accepts a valid song and reads title / key from ChordPro', () => {
     expect(validateDraft({ title: '', artist: '', chordpro: GOOD })).toEqual({
       errors: [],
+      valid: true,
       title: 'Bài thử',
       artist: null,
       originalKey: 'G',
@@ -51,13 +52,31 @@ describe('validateDraft', () => {
       artist: '',
       chordpro: '[C]ok\n[Hx]lạ\n[G thiếu\n{key: ???}',
     });
-    expect(v.errors.map((e) => [e.line, e.reason])).toEqual([
-      [2, 'unknown-chord'],
-      [3, 'unclosed-bracket'],
-      [4, 'bad-directive'],
+    expect(v.errors.map((e) => [e.line, e.reason, e.severity])).toEqual([
+      [2, 'unknown-chord', 'warning'],
+      [3, 'unclosed-bracket', 'error'],
+      [4, 'bad-directive', 'error'],
     ]);
+    expect(v.valid).toBe(false);
     expect(v.errors[0]?.message).toBe('Không đọc được ChordPro ở dòng 2: hợp âm lạ "Hx"');
     expect(v.errors[1]?.message).toMatch(/^Không đọc được ChordPro ở dòng 3: /);
+  });
+
+  it('unknown chords are warnings only (BUG-014)', () => {
+    const v = validateDraft({ title: 'X', artist: '', chordpro: '[C]a [Cxyz]b [Hx]c [G]d' });
+    expect(v.errors.map((e) => [e.reason, e.severity, e.text])).toEqual([
+      ['unknown-chord', 'warning', 'Cxyz'],
+      ['unknown-chord', 'warning', 'Hx'],
+    ]);
+    expect(v.valid).toBe(true);
+    expect(v.originalKey).toBe('C');
+    // a warning does not hide a blocking error
+    const w = validateDraft({ title: '', artist: '', chordpro: '[Hx]a' });
+    expect(w.errors.map((e) => [e.reason, e.severity])).toEqual([
+      ['unknown-chord', 'warning'],
+      ['missing-title', 'error'],
+    ]);
+    expect(w.valid).toBe(false);
   });
 
   it('requires a title and some text', () => {
@@ -109,10 +128,27 @@ describe('CRUD', () => {
   });
 
   it('rejects invalid drafts', async () => {
+    const err: unknown = await createSong(
+      { title: 'X', artist: '', chordpro: '[Hx]a [G' },
+      1,
+      database,
+    ).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SongValidationError);
+    // only blocking errors are reported
+    expect((err as SongValidationError).errors.map((e) => e.reason)).toEqual(['unclosed-bracket']);
     await expect(
-      createSong({ title: 'X', artist: '', chordpro: '[Hx]a' }, 1, database),
+      createSong({ title: '', artist: '', chordpro: '[C]a' }, 1, database),
     ).rejects.toBeInstanceOf(SongValidationError);
     expect(await database.songs.count()).toBe(0);
+  });
+
+  it('saves songs with unknown chords as written (BUG-014)', async () => {
+    const text = '{key: C}\n[C]a [Cxyz]b [Hx]c';
+    const s = await createSong({ title: 'Lạ', artist: '', chordpro: text }, 1, database);
+    expect(s).toMatchObject({ chordpro: text, originalKey: 'C' });
+    const u = await updateSong(s.id, { title: 'Lạ 2', artist: '', chordpro: text }, 2, database);
+    expect(u).toMatchObject({ title: 'Lạ 2' });
+    expect(await database.songs.count()).toBe(1);
   });
 
   it('keeps / clears yourKey when the original key changes', async () => {

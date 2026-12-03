@@ -38,14 +38,24 @@ export interface SongListItem {
   updatedAt: number | null;
 }
 
-/** Why the draft cannot be saved: a ChordPro parse error, or no title anywhere. */
+/** Validation problem kind: a ChordPro parse problem, or no title anywhere, or empty text. */
 export type SongEditorErrorReason = ParseErrorReason | 'missing-title' | 'empty';
+
+/**
+ * - `'error'`: blocks saving (`unclosed-bracket`, `bad-directive`, `missing-title`, `empty`).
+ * - `'warning'`: shown but does not block saving (`unknown-chord`: the chord is kept and shown
+ *   as written; it is transposed when its root is readable, and left out of the chord strip /
+ *   degree summary).
+ */
+export type SongEditorErrorSeverity = 'error' | 'warning';
 
 /** One validation problem, ready to display. */
 export interface SongEditorError {
   /** 1-based ChordPro line, 0 when not tied to a line (missing title, empty text). */
   line: number;
   reason: SongEditorErrorReason;
+  /** Style warnings differently from errors; only errors block saving. */
+  severity: SongEditorErrorSeverity;
   /** Offending text (chord token / directive), '' when not applicable. */
   text: string;
   /** Full Vietnamese message, e.g. "Không đọc được ChordPro ở dòng 3: hợp âm lạ "Hx"". */
@@ -66,13 +76,14 @@ export interface SongEditorState extends SongDraft {
   mode: 'new' | 'edit';
   /** Song being edited (null for 'new'). */
   songId: string | null;
+  /** Errors and warnings (see {@link SongEditorError.severity}), in line order then non-line. */
   errors: SongEditorError[];
   /** Title that will be saved (field, else `{title:}`), '' when none. */
   resolvedTitle: string;
   /** Original key detected from `{key:}` or the chords, ASCII; null while the text is empty. */
   detectedKey: string | null;
   detectedKeyDisplay: string | null;
-  /** No errors and not saving. */
+  /** No blocking error (warnings allowed) and not saving. */
   canSave: boolean;
   saving: boolean;
 }
@@ -187,7 +198,8 @@ export interface SongViewState {
   chords: SongChordItem[];
   /** Root degrees of the unique chords, e.g. '1–5–6–4' ('' when no chord). */
   degreeSummary: string;
-  /** ChordPro errors (user songs saved before validation, normally empty), with messages. */
+  /** ChordPro problems of the song, with messages: mostly `unknown-chord` warnings (shown as
+   *  written); errors only for user songs saved before validation. */
   parseErrors: SongEditorError[];
   storageError: boolean;
 }

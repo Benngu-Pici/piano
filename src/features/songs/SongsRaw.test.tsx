@@ -23,10 +23,17 @@ describe('SongsRaw', () => {
     const textarea = form.querySelector('textarea');
     if (!textarea) throw new Error('no textarea');
     fireEvent.change(textarea, {
-      target: { value: '{title: Bài riêng}\n{key: G}\n[G]Một [Hx]hai' },
+      target: { value: '{title: Bài riêng}\n{key: G}\n[G]Một [Em]hai [G' },
     });
     expect(screen.getByTestId('song-editor-errors').textContent).toMatch(/dòng 3/);
     expect(within(form).getByRole('button', { name: 'Lưu' })).toHaveProperty('disabled', true);
+    // unknown chord: warning only, Lưu stays enabled (BUG-014)
+    fireEvent.change(textarea, {
+      target: { value: '{title: Bài riêng}\n{key: G}\n[G]Một [Hx]hai' },
+    });
+    const warning = within(screen.getByTestId('song-editor-errors')).getByText(/hợp âm lạ "Hx"/);
+    expect(warning.getAttribute('data-severity')).toBe('warning');
+    expect(within(form).getByRole('button', { name: 'Lưu' })).toHaveProperty('disabled', false);
     fireEvent.change(textarea, {
       target: { value: '{title: Bài riêng}\n{key: G}\n[G]Một [Em]hai [C]ba [D]bốn' },
     });

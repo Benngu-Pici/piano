@@ -93,7 +93,9 @@ function Editor({ lib }: { lib: SongLibraryApi }) {
       {editor.errors.length > 0 && (
         <ul role="alert" data-testid="song-editor-errors">
           {editor.errors.map((e, i) => (
-            <li key={i}>{e.message}</li>
+            <li key={i} data-severity={e.severity}>
+              {e.message}
+            </li>
           ))}
         </ul>
       )}

@@ -1,46 +1,60 @@
 import { strings, t } from '@/content';
 import type { ParseError } from '@/engine';
-import type { SongEditorError, SongEditorErrorReason, SongLabelMode } from './contract';
+import type {
+  SongEditorError,
+  SongEditorErrorReason,
+  SongEditorErrorSeverity,
+  SongLabelMode,
+} from './contract';
 
-/**
- * Keys requested from content-curator (T-071) that are not in `strings.songs` yet. They are read
- * from `strings.songs` as soon as they exist; until then the fallback below is shown.
- */
-const PENDING = {
-  titleLabel: 'Tên bài',
-  artistLabel: 'Ca sĩ / tác giả',
-  chordproLabel: 'Lời và hợp âm (ChordPro)',
-  missingTitle: 'Bài cần có tên (ô "Tên bài" hoặc dòng {title: …}).',
-  emptySong: 'Chưa có nội dung bài.',
-  detectedKey: 'Tone nhận ra: {key}',
-  noResults: 'Không có bài nào khớp "{query}".',
-  chordsUsed: 'Hợp âm trong bài',
-  labelMode: 'Hiện hợp âm theo',
-  fontScale: 'Cỡ chữ',
-  clearYourKey: 'Bỏ tone của bạn',
-  applyYourKey: 'Về tone của bạn',
-  openSong: 'Mở bài',
-  reasonUnclosedBracket: 'thiếu dấu "]"',
-  reasonUnknownChord: 'hợp âm lạ "{text}"',
-  reasonBadDirective: 'lệnh {…} không hợp lệ "{text}"',
-  labelModeName: 'Tên hợp âm',
-  labelModeDegree: 'Bậc (1–7)',
-  labelModeRoman: 'Số La Mã',
-} as const;
+/** Keys of `strings.songs` read through {@link songText}. */
+export type SongStringKey =
+  | 'titleLabel'
+  | 'artistLabel'
+  | 'chordproLabel'
+  | 'missingTitle'
+  | 'emptySong'
+  | 'detectedKey'
+  | 'noResults'
+  | 'chordsUsed'
+  | 'labelMode'
+  | 'fontScale'
+  | 'clearYourKey'
+  | 'applyYourKey'
+  | 'openSong'
+  | 'reasonUnclosedBracket'
+  | 'reasonUnknownChord'
+  | 'reasonBadDirective'
+  | 'labelModeName'
+  | 'labelModeDegree'
+  | 'labelModeRoman';
 
-export type PendingSongStringKey = keyof typeof PENDING;
+/** @deprecated Every key now exists in `strings.songs`; use {@link SongStringKey}. */
+export type PendingSongStringKey = SongStringKey;
 
-/** `strings.songs[key]` when content-curator has added it, else the pending fallback. */
-export function songText(key: PendingSongStringKey): string {
-  const v = (strings.songs as Readonly<Record<string, unknown>>)[key];
-  return typeof v === 'string' ? v : PENDING[key];
+/** `strings.songs[key]`. */
+export function songText(key: SongStringKey): string {
+  return strings.songs[key];
 }
 
-const REASON_KEY: Readonly<Record<ParseError['reason'], PendingSongStringKey>> = {
+const REASON_KEY: Readonly<Record<ParseError['reason'], SongStringKey>> = {
   'unclosed-bracket': 'reasonUnclosedBracket',
   'unknown-chord': 'reasonUnknownChord',
   'bad-directive': 'reasonBadDirective',
 };
+
+/**
+ * Severity of a validation problem: an unknown chord symbol is only a warning (the song is saved
+ * and the chord is shown as written); everything else blocks saving.
+ */
+export function severityOf(reason: SongEditorErrorReason): SongEditorErrorSeverity {
+  return reason === 'unknown-chord' ? 'warning' : 'error';
+}
+
+/** True when at least one problem blocks saving. */
+export function hasBlockingError(errors: readonly SongEditorError[]): boolean {
+  return errors.some((e) => e.severity === 'error');
+}
 
 /** ParseError → displayable editor error (strings.songs.parseError with line + reason). */
 export function parseErrorMessage(e: ParseError): SongEditorError {
@@ -48,24 +62,26 @@ export function parseErrorMessage(e: ParseError): SongEditorError {
   return {
     line: e.line,
     reason: e.reason,
+    severity: severityOf(e.reason),
     text: e.text,
     message: t(strings.songs.parseError, { line: e.line, reason }),
   };
 }
 
-/** Non-line error (missing title, empty song). */
+/** Non-line error (missing title, empty song). Always blocking. */
 export function draftError(
   reason: Exclude<SongEditorErrorReason, ParseError['reason']>,
 ): SongEditorError {
   return {
     line: 0,
     reason,
+    severity: 'error',
     text: '',
     message: songText(reason === 'missing-title' ? 'missingTitle' : 'emptySong'),
   };
 }
 
-const LABEL_MODE_KEY: Readonly<Record<SongLabelMode, PendingSongStringKey>> = {
+const LABEL_MODE_KEY: Readonly<Record<SongLabelMode, SongStringKey>> = {
   name: 'labelModeName',
   degree: 'labelModeDegree',
   roman: 'labelModeRoman',

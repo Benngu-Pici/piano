@@ -99,7 +99,7 @@ export function useSongLibrary(options: SongLibraryOptions = {}): SongLibraryApi
       resolvedTitle: validation?.title ?? '',
       detectedKey: validation?.originalKey ?? null,
       detectedKeyDisplay: safePrettyKey(validation?.originalKey ?? null),
-      canSave: core.open && errors.length === 0 && !core.saving,
+      canSave: core.open && validation !== null && validation.valid && !core.saving,
     };
   }, [core, validation]);
 
@@ -140,7 +140,7 @@ export function useSongLibrary(options: SongLibraryOptions = {}): SongLibraryApi
   const saveDraft = useCallback(async (): Promise<string | null> => {
     const c = coreRef.current;
     if (!c.open || c.saving) return null;
-    if (validateDraft(c).errors.length > 0) return null;
+    if (!validateDraft(c).valid) return null;
     setCore((prev) => ({ ...prev, saving: true }));
     const draft: SongDraft = { title: c.title, artist: c.artist, chordpro: c.chordpro };
     try {

@@ -109,6 +109,34 @@ describe('useSongView', () => {
     expect(useSettings.getState().songFontScale).toBe(1.5);
   });
 
+  it('shows unknown chords as written, transposed when the root is readable (BUG-014)', async () => {
+    const s = await createSong(
+      { title: 'Lạ', artist: '', chordpro: '{key: C}\n[C]a [Cxyz]b [Hx]c [G]d' },
+      1,
+      db,
+    );
+    const { result } = await ready(s.id);
+    const chordsOf = () =>
+      result.current.lines.flatMap((l) =>
+        l.kind === 'lyric'
+          ? l.segments.flatMap((seg) => (seg.chord === null ? [] : [seg.chord]))
+          : [],
+      );
+    expect(chordsOf()).toEqual(['C', 'Cxyz', 'Hx', 'G']);
+    expect(result.current.renderChord('Cxyz')).toBe('Cxyz');
+    expect(result.current.chords.map((c) => c.symbol)).toEqual(['C', 'G']);
+    expect(result.current.parseErrors.map((e) => [e.reason, e.severity])).toEqual([
+      ['unknown-chord', 'warning'],
+      ['unknown-chord', 'warning'],
+    ]);
+    act(() => result.current.transposeUp());
+    act(() => result.current.transposeUp());
+    expect(chordsOf()).toEqual(['D', 'Dxyz', 'Hx', 'A']);
+    act(() => result.current.setLabelMode('degree'));
+    expect(result.current.renderChord('Dxyz')).toBe('Dxyz');
+    expect(result.current.renderChord('Hx')).toBe('Hx');
+  });
+
   it('stores prefs of user songs on their row; unknown id → not-found', async () => {
     const s = await createSong(
       { title: 'Của tôi', artist: '', chordpro: '{key: Am}\n[Am]a [E7]b' },
