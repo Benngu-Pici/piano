@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { strings } from '@/content';
 import { cn } from './cn';
 import {
   BLACK_KEY_HEIGHT,
@@ -30,10 +31,10 @@ export interface PianoKeyboardProps {
 }
 
 const STATE_LABELS_VI: Record<Exclude<PianoKeyState, 'idle'>, string> = {
-  active: 'Đang bấm',
-  correct: 'Đúng',
-  wrong: 'Sai',
-  hint: 'Gợi ý',
+  active: strings.status.active,
+  correct: strings.status.correct,
+  wrong: strings.feedback.wrong,
+  hint: strings.status.hint,
 };
 
 const STATE_GLYPHS: Record<Exclude<PianoKeyState, 'idle'>, string> = {
@@ -123,7 +124,7 @@ const PianoKey = memo(function PianoKey({
 
   const statusText = state === 'idle' ? '' : STATE_LABELS_VI[state];
   const ariaLabelParts = [accessibleNoteName];
-  if (isMiddleC) ariaLabelParts.push('(C giữa)');
+  if (isMiddleC) ariaLabelParts.push(`(${strings.piano.middleC})`);
   if (statusText) ariaLabelParts.push(`— ${statusText}`);
   const accessibleLabel = ariaLabelParts.join(' ');
 
@@ -321,7 +322,7 @@ export function PianoKeyboard({
   keyTonic,
   onKeyDown,
   onKeyUp,
-  ariaLabel = 'Bàn phím piano ảo',
+  ariaLabel = strings.piano.ariaLabel,
   className,
 }: PianoKeyboardProps) {
   const layout = useMemo(

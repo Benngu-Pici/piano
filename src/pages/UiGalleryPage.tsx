@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { strings, t } from '@/content';
+import { useSettings } from '@/store/settings';
 import {
   Badge,
   Button,
@@ -26,42 +29,56 @@ import {
   Toggle,
   type ChordDisplayStatus,
 } from '@/ui';
+import { AppShell } from './AppShell';
+import { ChordDrillPage } from './ChordDrillPage';
+import { DeviceCheckPage } from './DeviceCheckPage';
+import { EarDegreePage } from './EarDegreePage';
+import { HomePage } from './HomePage';
 
 type KeyboardSizeKey = '61' | '76' | '88';
+type PreviewTarget = 'gallery' | 'home' | 'drill' | 'ear' | 'device';
 
 const KEYBOARD_SIZE_TABS = [
-  { value: '61', label: '61 phím', badge: 'C2–C7' },
-  { value: '76', label: '76 phím', badge: 'E1–G7' },
-  { value: '88', label: '88 phím', badge: 'A0–C8' },
+  { value: '61', label: strings.piano.size61, badge: 'C2–C7' },
+  { value: '76', label: strings.piano.size76, badge: 'E1–G7' },
+  { value: '88', label: strings.piano.size88, badge: 'A0–C8' },
 ] as const;
 
 const CHORD_STATUS_TABS: readonly { value: ChordDisplayStatus; label: string }[] = [
-  { value: 'idle', label: 'Chờ bấm' },
-  { value: 'correct', label: 'Đúng' },
-  { value: 'wrong', label: 'Chưa đúng' },
-  { value: 'hint', label: 'Gợi ý' },
+  { value: 'idle', label: strings.chord.targetLabel },
+  { value: 'correct', label: strings.status.correct },
+  { value: 'wrong', label: strings.status.wrong },
+  { value: 'hint', label: strings.status.hint },
 ];
 
 const UNDERLINE_TABS = [
-  { value: 'drill', label: 'Chord Drill', badge: 'F1' },
-  { value: 'ear', label: 'Nghe bậc', badge: 'F2' },
-  { value: 'quiz', label: 'Đố vòng', badge: 'F3' },
+  { value: 'drill', label: strings.nav.drill, badge: 'F1' },
+  { value: 'ear', label: strings.nav.ear, badge: 'F2' },
+  { value: 'quiz', label: strings.nav.quiz, badge: 'F3' },
 ] as const;
 
+const PREVIEW_TABS: readonly { value: PreviewTarget; label: string }[] = [
+  { value: 'gallery', label: 'UI Gallery' },
+  { value: 'home', label: strings.nav.home },
+  { value: 'drill', label: strings.nav.drill },
+  { value: 'ear', label: strings.nav.ear },
+  { value: 'device', label: strings.nav.device },
+];
+
 const TONIC_OPTIONS = [
-  { value: 'B♭', label: 'B♭ trưởng (Si giáng)' },
-  { value: 'C', label: 'C trưởng (Đô)' },
-  { value: 'E♭', label: 'E♭ trưởng (Mi giáng)' },
-  { value: 'F♯', label: 'F♯ trưởng (Pha thăng)' },
-  { value: 'A', label: 'A trưởng (La)' },
+  { value: 'B♭', label: t(strings.theory.keyMajor, { key: 'B♭' }) },
+  { value: 'C', label: t(strings.theory.keyMajor, { key: 'C' }) },
+  { value: 'E♭', label: t(strings.theory.keyMajor, { key: 'E♭' }) },
+  { value: 'F♯', label: t(strings.theory.keyMajor, { key: 'F♯' }) },
+  { value: 'A', label: t(strings.theory.keyMajor, { key: 'A' }) },
 ] as const;
 
 const PRACTICE_SHORTCUTS = [
-  { keys: 'Space', label: 'Phát lại' },
-  { keys: '1–7', label: 'Trả lời bậc' },
-  { keys: 'H', label: 'Gợi ý' },
-  { keys: 'Enter', label: 'Câu tiếp' },
-  { keys: 'Esc', label: 'Dừng phiên' },
+  { keys: strings.shortcuts.keys.space, label: strings.shortcuts.replay },
+  { keys: strings.shortcuts.keys.digits, label: strings.shortcuts.degrees },
+  { keys: strings.shortcuts.keys.hint, label: strings.shortcuts.hintAction },
+  { keys: strings.shortcuts.keys.enter, label: strings.shortcuts.next },
+  { keys: strings.shortcuts.keys.esc, label: strings.shortcuts.stop },
 ] as const;
 
 // E♭ đảo 1: G3 (55), B♭3 (58), E♭4 (63)
@@ -69,11 +86,19 @@ const DEMO_CORRECT_NOTES = [55, 58, 63] as const;
 const DEMO_WRONG_NOTES = [61] as const;
 const DEMO_HINT_NOTES = [67, 70, 75] as const;
 
+function parsePreview(raw: string | null): PreviewTarget {
+  if (raw === 'home' || raw === 'drill' || raw === 'ear' || raw === 'device') return raw;
+  return 'gallery';
+}
+
 export function UiGalleryPage() {
-  const [isDark, setIsDark] = useState<boolean>(() => {
-    if (typeof document === 'undefined') return true;
-    return document.documentElement.classList.contains('dark');
-  });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const preview = parsePreview(searchParams.get('preview'));
+  const standalone = searchParams.get('standalone') === '1';
+
+  const theme = useSettings((s) => s.theme);
+  const toggleTheme = useSettings((s) => s.toggleTheme);
+  const isDark = theme === 'dark';
 
   const [chordStatus, setChordStatus] = useState<ChordDisplayStatus>('correct');
   const [keyboardSize, setKeyboardSize] = useState<KeyboardSizeKey>('76');
@@ -89,10 +114,6 @@ export function UiGalleryPage() {
   const [chordWindowMs, setChordWindowMs] = useState(65);
   const [modalOpen, setModalOpen] = useState(false);
   const [toastDismissed, setToastDismissed] = useState(false);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark);
-  }, [isDark]);
 
   const handleKeyDown = useCallback((midi: number) => {
     setPressedNotes((prev) => {
@@ -112,6 +133,57 @@ export function UiGalleryPage() {
     });
   }, []);
 
+  const setPreview = (next: PreviewTarget) => {
+    if (next === 'gallery') {
+      setSearchParams({});
+    } else {
+      setSearchParams({ preview: next });
+    }
+  };
+
+  if (preview !== 'gallery') {
+    const previewPath =
+      preview === 'home'
+        ? '/'
+        : preview === 'drill'
+          ? '/drill'
+          : preview === 'ear'
+            ? '/ear'
+            : '/device';
+
+    const pageElement =
+      preview === 'home' ? (
+        <HomePage />
+      ) : preview === 'drill' ? (
+        <ChordDrillPage />
+      ) : preview === 'ear' ? (
+        <EarDegreePage />
+      ) : (
+        <DeviceCheckPage />
+      );
+
+    return (
+      <div className="min-h-screen bg-bg text-fg">
+        {!standalone && (
+          <div className="border-b border-border bg-surface-muted px-4 py-2">
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
+              <Tabs
+                items={PREVIEW_TABS}
+                value={preview}
+                onChange={setPreview}
+                ariaLabel={strings.nav.menu}
+              />
+              <Button variant="ghost" size="sm" onClick={() => setPreview('gallery')}>
+                {strings.common.back}
+              </Button>
+            </div>
+          </div>
+        )}
+        <AppShell previewPath={previewPath}>{pageElement}</AppShell>
+      </div>
+    );
+  }
+
   const activeRange =
     keyboardSize === '61'
       ? PIANO_RANGES[61]
@@ -121,7 +193,7 @@ export function UiGalleryPage() {
 
   return (
     <div className="min-h-screen bg-bg text-fg">
-      {/* Sticky header với chuyển đổi Dark / Light mode */}
+      {/* Sticky header với chuyển đổi Dark / Light mode và chuyển xem trước các page */}
       <header className="sticky top-0 z-30 border-b border-border bg-bg/92 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
@@ -130,70 +202,71 @@ export function UiGalleryPage() {
             </div>
             <div>
               <h1 className="font-display text-xl font-bold tracking-tight text-fg leading-tight">
-                PianoEar — UI Gallery
+                {strings.app.name} — UI Gallery
               </h1>
-              <p className="text-ui-xs text-fg-muted">
-                Design System · T-030 · Đọc rõ từ xa 60–80 cm
-              </p>
+              <p className="text-ui-xs text-fg-muted">{strings.app.tagline}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Tabs
+              items={PREVIEW_TABS}
+              value={preview}
+              onChange={setPreview}
+              ariaLabel={strings.nav.menu}
+            />
             <Badge variant="primary" size="sm">
-              {isDark ? 'Dark (mặc định)' : 'Light'}
+              {isDark ? strings.theme.dark : strings.theme.light}
             </Badge>
             <Button
               variant="secondary"
               size="sm"
               leftIcon={isDark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
-              onClick={() => setIsDark((prev) => !prev)}
+              onClick={toggleTheme}
             >
-              {isDark ? 'Chuyển Light' : 'Chuyển Dark'}
+              {isDark ? strings.theme.switchToLight : strings.theme.switchToDark}
             </Button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto flex max-w-7xl flex-col gap-10 px-4 py-8 sm:px-6 lg:px-8">
-        {/* 1. ChordDisplay & PianoKeyboard — trọng tâm màn hình tập */}
+        {/* 1. ChordDisplay & PianoKeyboard */}
         <section aria-labelledby="section-practice" className="flex flex-col gap-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <h2 id="section-practice" className="font-display text-heading font-bold text-fg">
                 1. ChordDisplay &amp; PianoKeyboard
               </h2>
-              <p className="mt-1 text-ui-sm text-fg-muted">
-                Chữ Display ≥ 96px trên desktop, phụ đề ≥ 28px, phản hồi màu kèm ký hiệu ✓ / ✗ / ?
-                và đánh dấu C giữa (C4).
-              </p>
+              <p className="mt-1 text-ui-sm text-fg-muted">{strings.drill.subtitle}</p>
             </div>
             <Tabs
               items={CHORD_STATUS_TABS}
               value={chordStatus}
               onChange={setChordStatus}
-              ariaLabel="Chọn trạng thái ChordDisplay"
+              ariaLabel={strings.chord.targetLabel}
             />
           </div>
 
           <div className="flex flex-col gap-4">
             <ChordDisplay
               symbol="E♭"
-              inversionLabel="đảo 1"
-              degreeLabel="bậc 4 của B♭"
+              inversionLabel={strings.theory.inversions[1]}
+              degreeLabel={t(strings.theory.degreeOfKey, { degree: 4, key: 'B♭' })}
               status={chordStatus}
             />
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <ChordDisplay
                 symbol="F♯m7"
-                inversionLabel="gốc"
-                degreeLabel="bậc 6 của A"
+                inversionLabel={strings.theory.inversions[0]}
+                degreeLabel={t(strings.theory.degreeOfKey, { degree: 6, key: 'A' })}
                 status="idle"
               />
               <ChordDisplay
                 symbol="Cmaj7"
-                inversionLabel="đảo 2"
-                degreeLabel="bậc 1 của C"
+                inversionLabel={strings.theory.inversions[2]}
+                degreeLabel={t(strings.theory.degreeOfKey, { degree: 1, key: 'C' })}
                 status="hint"
               />
             </div>
@@ -202,17 +275,14 @@ export function UiGalleryPage() {
           <Card padding="md" className="flex flex-col gap-5">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <CardTitle>PianoKeyboard (SVG · React.memo từng phím)</CardTitle>
-                <CardDescription>
-                  Click hoặc chạm phím bất kỳ để thử trạng thái đang bấm (active). Trên mobile kéo
-                  ngang để xem đủ quãng.
-                </CardDescription>
+                <CardTitle>{strings.piano.ariaLabel}</CardTitle>
+                <CardDescription>{strings.device.pressAnyKey}</CardDescription>
               </div>
               <Tabs
                 items={KEYBOARD_SIZE_TABS}
                 value={keyboardSize}
                 onChange={(v) => setKeyboardSize(v as KeyboardSizeKey)}
-                ariaLabel="Chọn số phím bàn phím piano"
+                ariaLabel={strings.settings.keyCount}
               />
             </div>
 
@@ -222,19 +292,19 @@ export function UiGalleryPage() {
                   size="sm"
                   checked={showNoteNames}
                   onChange={setShowNoteNames}
-                  label="Hiện tên nốt"
+                  label={strings.piano.showNoteNames}
                 />
                 <Toggle
                   size="sm"
                   checked={showDegrees}
                   onChange={setShowDegrees}
-                  label="Hiện bậc"
+                  label={strings.piano.showDegrees}
                 />
               </div>
 
               <div className="w-full sm:w-60">
                 <Select
-                  aria-label="Chọn tone để tính bậc"
+                  aria-label={strings.common.key}
                   options={TONIC_OPTIONS}
                   value={keyTonic}
                   onChange={setKeyTonic}
@@ -258,16 +328,16 @@ export function UiGalleryPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="correct" withStatusIcon>
-                  Đúng (G3–B♭3–E♭4)
+                  {strings.status.correct} (G3–B♭3–E♭4)
                 </Badge>
                 <Badge variant="wrong" withStatusIcon>
-                  Sai (D♭4)
+                  {strings.feedback.wrong} (D♭4)
                 </Badge>
                 <Badge variant="active" withStatusIcon>
-                  Đang bấm ({pressedNotes.size} phím)
+                  {strings.status.active} ({pressedNotes.size})
                 </Badge>
                 <Badge variant="hint" withStatusIcon>
-                  Gợi ý (G4–B♭4–E♭5)
+                  {strings.status.hint} (G4–B♭4–E♭5)
                 </Badge>
               </div>
 
@@ -279,7 +349,7 @@ export function UiGalleryPage() {
         {/* 2. Button, Badge, Tabs & Form Controls */}
         <section aria-labelledby="section-controls" className="flex flex-col gap-6">
           <h2 id="section-controls" className="font-display text-heading font-bold text-fg">
-            2. Điều khiển &amp; Nhãn trạng thái
+            2. Button, Badge, Tabs &amp; {strings.common.settings}
           </h2>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -287,48 +357,52 @@ export function UiGalleryPage() {
               <CardHeader className="mb-0">
                 <div>
                   <CardTitle>Button &amp; Badge</CardTitle>
-                  <CardDescription>
-                    Vùng chạm ≥ 44px, focus ring rõ ở cả 2 theme, hỗ trợ gắn phím tắt.
-                  </CardDescription>
+                  <CardDescription>{strings.shortcuts.midiAnswer}</CardDescription>
                 </div>
               </CardHeader>
 
               <div className="flex flex-wrap items-center gap-3">
-                <Button variant="primary" shortcut="Enter">
-                  Bắt đầu tập
+                <Button variant="primary" shortcut={strings.shortcuts.keys.enter}>
+                  {strings.common.start}
                 </Button>
-                <Button variant="secondary" shortcut="Space">
-                  Phát lại
+                <Button variant="secondary" shortcut={strings.shortcuts.keys.space}>
+                  {strings.common.replay}
                 </Button>
-                <Button variant="outline" shortcut="H" leftIcon={<LightbulbIcon size={17} />}>
-                  Gợi ý
+                <Button
+                  variant="outline"
+                  shortcut={strings.shortcuts.keys.hint}
+                  leftIcon={<LightbulbIcon size={17} />}
+                >
+                  {strings.common.hint}
                 </Button>
-                <Button variant="ghost">Bỏ qua</Button>
+                <Button variant="ghost">{strings.common.skip}</Button>
                 <Button variant="correct" leftIcon={<CheckIcon size={17} />}>
-                  Chính xác
+                  {strings.status.correct}
                 </Button>
                 <Button variant="danger" leftIcon={<CrossIcon size={17} />}>
-                  Dừng phiên
+                  {strings.shortcuts.stop}
                 </Button>
                 <Button variant="primary" disabled>
-                  Đang khóa
+                  {strings.common.loading}
                 </Button>
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5 border-t border-border pt-4">
-                <Badge variant="neutral">Tuần 1 / 9</Badge>
-                <Badge variant="primary">Ballad 4/4</Badge>
+                <Badge variant="neutral">
+                  {t(strings.home.weekOf, { index: 1, title: strings.home.currentWeek })}
+                </Badge>
+                <Badge variant="primary">{strings.activities.chordDrill}</Badge>
                 <Badge variant="correct" withStatusIcon>
-                  Đúng liên tiếp ×8
+                  {t(strings.feedback.streakCount, { n: 8 })}
                 </Badge>
                 <Badge variant="wrong" withStatusIcon>
-                  Lệch quãng 3
+                  {strings.status.wrong}
                 </Badge>
                 <Badge variant="hint" withStatusIcon>
-                  Đảo 1 — nốt bass G
+                  {strings.status.hint}
                 </Badge>
                 <Badge variant="active" withStatusIcon>
-                  MIDI 76 kết nối
+                  {strings.status.active}
                 </Badge>
               </div>
             </Card>
@@ -337,9 +411,7 @@ export function UiGalleryPage() {
               <CardHeader className="mb-0">
                 <div>
                   <CardTitle>Tabs, Toggle, Slider &amp; Select</CardTitle>
-                  <CardDescription>
-                    Điều khiển cài đặt buổi tập, hỗ trợ điều hướng hoàn toàn bằng bàn phím.
-                  </CardDescription>
+                  <CardDescription>{strings.settings.displaySection}</CardDescription>
                 </div>
               </CardHeader>
 
@@ -348,27 +420,27 @@ export function UiGalleryPage() {
                 items={UNDERLINE_TABS}
                 value={featureTab}
                 onChange={(v) => setFeatureTab(v as 'drill' | 'ear' | 'quiz')}
-                ariaLabel="Chọn chế độ luyện tập"
+                ariaLabel={strings.ear.modeLabel}
               />
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Toggle
                   checked={soundFeedback}
                   onChange={setSoundFeedback}
-                  label="Âm thanh đúng/sai"
-                  description="Tắt mặc định để không lẫn tiếng đàn"
+                  label={strings.settings.feedbackSound}
+                  description={strings.settings.feedbackSoundHelp}
                 />
                 <Toggle
                   checked={computerFallback}
                   onChange={setComputerFallback}
-                  label="Bàn phím máy tính"
-                  description="Dùng hàng phím A–; khi chưa cắm MIDI"
+                  label={strings.settings.fallbackKeyboard}
+                  description={strings.device.fallbackHelp}
                 />
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Slider
-                  label="Âm lượng piano mẫu"
+                  label={strings.settings.pianoVolume}
                   value={volume}
                   onChange={setVolume}
                   min={0}
@@ -376,23 +448,22 @@ export function UiGalleryPage() {
                   unit="%"
                 />
                 <Slider
-                  label="Cửa sổ gom hợp âm"
+                  label={strings.settings.chordWindow}
                   value={chordWindowMs}
                   onChange={setChordWindowMs}
-                  min={20}
-                  max={150}
+                  min={40}
+                  max={400}
                   step={5}
                   unit="ms"
-                  hint="Khuyến nghị 50–80 ms cho MIDI"
+                  hint={strings.settings.chordWindowHelp}
                 />
               </div>
 
               <Select
-                label="Tone luyện tập mặc định"
+                label={strings.common.key}
                 options={TONIC_OPTIONS}
                 value={keyTonic}
                 onChange={setKeyTonic}
-                hint="Áp dụng cho chế độ hiện bậc trên bàn phím"
               />
             </Card>
           </div>
@@ -402,76 +473,94 @@ export function UiGalleryPage() {
         <section aria-labelledby="section-feedback" className="flex flex-col gap-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 id="section-feedback" className="font-display text-heading font-bold text-fg">
-              3. Chỉ số luyện tập, Thông báo &amp; Hộp thoại
+              3. ProgressRing, StatTile, Toast &amp; Modal
             </h2>
             <Button variant="outline" onClick={() => setModalOpen(true)}>
-              Mở Modal mẫu
+              {strings.common.settings}
             </Button>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatTile
-              label="Thời gian phản xạ TB"
+              label={strings.common.reactionTime}
               value="380"
               unit="ms"
               tone="primary"
-              delta="Nhanh hơn 45 ms"
-              hint="so với hôm qua"
+              delta={strings.feedback.fast}
               icon={<MusicPulseIcon size={18} />}
             />
             <StatTile
-              label="Độ chính xác"
+              label={strings.common.accuracy}
               value="94"
               unit="%"
               tone="correct"
-              delta="47 / 50 câu"
+              delta={t(strings.common.correctCount, { n: 47, total: 50 })}
               icon={<CheckIcon size={18} />}
             />
             <StatTile
-              label="Chuỗi ngày tập"
+              label={strings.home.streak}
               value="14"
-              unit="ngày"
+              unit={t(strings.log.days, { n: '' }).trim()}
               tone="hint"
-              hint="Kỷ lục: 14 ngày"
+              hint={strings.feedback.newRecord}
             />
             <StatTile
-              label="Thời lượng hôm nay"
+              label={strings.log.today}
               value="45"
-              unit="phút"
-              hint="Mục tiêu: 60 phút"
+              unit={t(strings.common.minutes, { n: '' }).trim()}
+              hint={t(strings.home.todayProgress, { done: 45, total: 60 })}
             />
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <Card className="flex flex-wrap items-center justify-around gap-6 lg:col-span-5">
-              <ProgressRing value={75} size={112} strokeWidth={9} tone="primary" sublabel="Hôm nay" />
-              <ProgressRing value={94} size={112} strokeWidth={9} tone="correct" sublabel="Chính xác" />
-              <ProgressRing value={33} size={112} strokeWidth={9} tone="hint" label="T3/9" sublabel="Lộ trình" />
+              <ProgressRing
+                value={75}
+                size={112}
+                strokeWidth={9}
+                tone="primary"
+                sublabel={strings.log.today}
+              />
+              <ProgressRing
+                value={94}
+                size={112}
+                strokeWidth={9}
+                tone="correct"
+                sublabel={strings.common.accuracy}
+              />
+              <ProgressRing
+                value={33}
+                size={112}
+                strokeWidth={9}
+                tone="hint"
+                label="3/9"
+                sublabel={strings.home.currentWeek}
+              />
             </Card>
 
             <div className="flex flex-col gap-3 lg:col-span-7">
               <Toast
                 variant="correct"
-                title="Đúng rồi — E♭ đảo 1 (340 ms)"
-                description="Ba nốt G3 – B♭3 – E♭4 khớp hoàn toàn trong cửa sổ 65 ms."
+                title={strings.feedback.correct}
+                description={t(strings.drill.reaction, { ms: 340 })}
               />
               <Toast
                 variant="wrong"
-                title="Chưa đúng — thiếu bậc 3 (G)"
-                description="Bạn vừa bấm D♭4 thay vì B♭3. Nhấn H để xem vị trí gợi ý."
+                title={strings.status.wrong}
+                description={t(strings.feedback.almost, { missing: 'G' })}
               />
               {!toastDismissed && (
                 <Toast
                   variant="hint"
-                  title="Gợi ý: E♭ trưởng đảo 1"
-                  description="Đặt ngón út tay trái hoặc ngón cái tay phải tại G3, giữ B♭3 – E♭4 ở trên."
+                  title={strings.status.hint}
+                  description={t(strings.drill.hintText, { notes: 'G3 B♭3 E♭4' })}
                   onDismiss={() => setToastDismissed(true)}
                 />
               )}
               <Toast
                 variant="active"
-                title="Đã nhận MIDI Controller (76 phím)"
-                description="Độ trễ đầu vào ổn định < 10 ms. Sẵn sàng bắt đầu bài tập."
+                title={t(strings.device.statusConnected, { name: 'MIDI 76' })}
+                description={strings.device.soundReady}
               />
             </div>
           </div>
@@ -480,19 +569,35 @@ export function UiGalleryPage() {
         {/* 4. Token Preview */}
         <section aria-labelledby="section-tokens" className="flex flex-col gap-4 pb-8">
           <h2 id="section-tokens" className="font-display text-heading font-bold text-fg">
-            4. Hệ thống Token màu
+            4. Design Tokens
           </h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {[
               { name: 'Primary', swatch: 'bg-primary text-primary-fg', token: '--pe-primary' },
-              { name: 'Correct', swatch: 'bg-correct text-correct-fg', token: '--pe-correct' },
-              { name: 'Wrong', swatch: 'bg-wrong text-wrong-fg', token: '--pe-wrong' },
-              { name: 'Hint', swatch: 'bg-hint text-hint-fg', token: '--pe-hint' },
-              { name: 'Active', swatch: 'bg-active text-active-fg', token: '--pe-active' },
-              { name: 'Surface', swatch: 'bg-surface text-fg border border-border', token: '--pe-surface' },
+              {
+                name: strings.status.correct,
+                swatch: 'bg-correct text-correct-fg',
+                token: '--pe-correct',
+              },
+              {
+                name: strings.feedback.wrong,
+                swatch: 'bg-wrong text-wrong-fg',
+                token: '--pe-wrong',
+              },
+              { name: strings.status.hint, swatch: 'bg-hint text-hint-fg', token: '--pe-hint' },
+              {
+                name: strings.status.active,
+                swatch: 'bg-active text-active-fg',
+                token: '--pe-active',
+              },
+              {
+                name: 'Surface',
+                swatch: 'bg-surface text-fg border border-border',
+                token: '--pe-surface',
+              },
             ].map((item) => (
               <div
-                key={item.name}
+                key={item.token}
                 className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm"
               >
                 <div className={`flex h-16 items-end p-3 font-semibold text-ui-sm ${item.swatch}`}>
@@ -508,36 +613,40 @@ export function UiGalleryPage() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Cài đặt nhanh phiên Chord Drill"
-        description="Hộp thoại hỗ trợ đóng bằng phím Esc, click nền ngoài và tự trả focus về nút mở."
+        title={strings.settings.title}
+        description={strings.settings.keyboardSection}
         footer={
           <>
             <Button variant="ghost" onClick={() => setModalOpen(false)}>
-              Hủy
+              {strings.common.cancel}
             </Button>
-            <Button variant="primary" shortcut="Enter" onClick={() => setModalOpen(false)}>
-              Lưu &amp; tiếp tục
+            <Button
+              variant="primary"
+              shortcut={strings.shortcuts.keys.enter}
+              onClick={() => setModalOpen(false)}
+            >
+              {strings.common.save}
             </Button>
           </>
         }
       >
         <div className="flex flex-col gap-4">
           <Select
-            label="Số phím hiển thị"
+            label={strings.settings.keyCount}
             options={[
-              { value: '61', label: '61 phím (C2–C7)' },
-              { value: '76', label: '76 phím (E1–G7)' },
-              { value: '88', label: '88 phím (A0–C8)' },
+              { value: '61', label: strings.settings.keyCountRanges[61] },
+              { value: '76', label: strings.settings.keyCountRanges[76] },
+              { value: '88', label: strings.settings.keyCountRanges[88] },
             ]}
             value={keyboardSize}
             onChange={(v) => setKeyboardSize(v as KeyboardSizeKey)}
           />
           <Slider
-            label="Cửa sổ gom hợp âm"
+            label={strings.settings.chordWindow}
             value={chordWindowMs}
             onChange={setChordWindowMs}
-            min={20}
-            max={150}
+            min={40}
+            max={400}
             step={5}
             unit="ms"
           />

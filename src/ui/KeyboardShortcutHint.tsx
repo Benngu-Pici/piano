@@ -1,3 +1,4 @@
+import { strings } from '@/content';
 import { cn } from './cn';
 
 export interface ShortcutItem {
@@ -16,7 +17,7 @@ export function KeyboardShortcutHint({
   items,
   compact = false,
   className,
-  ariaLabel = 'Phím tắt thao tác',
+  ariaLabel = strings.shortcuts.regionLabel,
 }: KeyboardShortcutHintProps) {
   return (
     <div
