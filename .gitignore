@@ -5,3 +5,4 @@ playwright-report
 test-results
 *.local
 .claude/settings.local.json
+docs/ag_jobs/*.log

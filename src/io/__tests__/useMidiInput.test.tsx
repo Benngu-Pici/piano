@@ -3,6 +3,7 @@ import { midiBus } from '../bus';
 import { heldNotes } from '../heldNotes';
 import { _resetMidiForTests } from '../midiInput';
 import { useMidiInput } from '../useMidiInput';
+import { strings } from '@/content';
 import { DeviceCheckRaw } from '../DeviceCheck';
 
 beforeEach(() => {
@@ -49,7 +50,7 @@ describe('useMidiInput', () => {
 describe('DeviceCheckRaw', () => {
   it('renders without crashing', () => {
     render(<DeviceCheckRaw />);
-    expect(screen.getByText('Kiểm tra thiết bị')).toBeTruthy();
-    expect(screen.getByText(/không hỗ trợ Web MIDI/)).toBeTruthy();
+    expect(screen.getByText(strings.device.title)).toBeTruthy();
+    expect(screen.getByText(new RegExp(strings.device.statusUnsupported))).toBeTruthy();
   });
 });

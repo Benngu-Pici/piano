@@ -90,9 +90,13 @@ describe('createChordCapture', () => {
     expect(chords[9]).toEqual([69, 73, 76]);
   });
 
-  it('includes notes still held and sustained by pedal (two-hand spread)', () => {
+  it("default keeps a pedalled bass below the new chord (two-hand spread)", () => {
     const chords: CapturedChord[] = [];
-    const cap = createChordCapture({ onChord: (c) => chords.push(c), now });
+    const cap = createChordCapture({
+      onChord: (c) => chords.push(c),
+      now,
+      includeSustained: 'bass',
+    });
     cap.handle(on(36)); // left hand bass
     cap.handle(ped(true));
     advance(120);
@@ -110,6 +114,100 @@ describe('createChordCapture', () => {
     cap.handle(on(62));
     advance(120);
     expect(chords[2]?.notes).toEqual([62]);
+  });
+
+  it('BUG-001: default drops notes still ringing from the previous chord under pedal (C → Am)', () => {
+    const chords: CapturedChord[] = [];
+    const cap = createChordCapture({ onChord: (c) => chords.push(c), now });
+    cap.handle(ped(true));
+    for (const n of [48, 52, 55]) cap.handle(on(n)); // C3 E3 G3
+    advance(150);
+    for (const n of [48, 52, 55]) cap.handle(off(n)); // hands off, pedal keeps them ringing
+    advance(300);
+    for (const n of [45, 48, 52]) cap.handle(on(n)); // A2 C3 E3
+    advance(130); // window closes before the (late) pedal change
+    cap.handle(ped(false));
+    cap.handle(ped(true));
+    expect(chords).toHaveLength(2);
+    expect(chords[0]?.notes).toEqual([48, 52, 55]);
+    expect(chords[1]).toMatchObject({ notes: [45, 48, 52], newNotes: [45, 48, 52] });
+  });
+
+  it("includeSustained:'all' (or true) keeps the old merge-everything behaviour", () => {
+    for (const mode of ['all', true] as const) {
+      const chords: CapturedChord[] = [];
+      const cap = createChordCapture({
+        onChord: (c) => chords.push(c),
+        now,
+        includeSustained: mode,
+      });
+      cap.handle(ped(true));
+      for (const n of [48, 52, 55]) cap.handle(on(n));
+      advance(150);
+      for (const n of [48, 52, 55]) cap.handle(off(n));
+      advance(300);
+      for (const n of [45, 48, 52]) cap.handle(on(n));
+      advance(130);
+      expect(chords[1]?.notes).toEqual([45, 48, 52, 55]);
+    }
+  });
+
+  it("includeSustained:'group' (or false) also drops a pedalled bass from before", () => {
+    for (const mode of ['group', false] as const) {
+      const chords: number[][] = [];
+      const cap = createChordCapture({ onChord: (c) => chords.push(c.notes), now, includeSustained: mode });
+      cap.handle(ped(true));
+      cap.handle(on(36));
+      advance(150);
+      cap.handle(off(36));
+      advance(300);
+      for (const n of [64, 67, 72]) cap.handle(on(n));
+      advance(130);
+      expect(chords[1]).toEqual([64, 67, 72]);
+      cap.reset();
+    }
+  });
+
+  it("includeSustained:'bass' ignores a pedalled note that is not below the new chord", () => {
+    const chords: number[][] = [];
+    const cap = createChordCapture({
+      onChord: (c) => chords.push(c.notes),
+      now,
+      includeSustained: 'bass',
+    });
+    cap.handle(ped(true));
+    for (const n of [48, 52, 55]) cap.handle(on(n));
+    advance(150);
+    for (const n of [48, 52, 55]) cap.handle(off(n));
+    advance(300);
+    for (const n of [45, 48, 52]) cap.handle(on(n));
+    advance(130);
+    expect(chords[1]).toEqual([45, 48, 52]);
+  });
+
+  it('default still counts a note pressed and released (under pedal) inside the current group', () => {
+    const chords: number[][] = [];
+    const cap = createChordCapture({ onChord: (c) => chords.push(c.notes), now });
+    cap.handle(ped(true));
+    cap.handle(on(43)); // G2 bass, quick release
+    advance(20);
+    cap.handle(off(43));
+    cap.handle(on(59));
+    cap.handle(on(62));
+    cap.handle(on(67));
+    advance(120);
+    expect(chords).toEqual([[43, 59, 62, 67]]);
+  });
+
+  it('default still includes notes physically held down from before', () => {
+    const chords: number[][] = [];
+    const cap = createChordCapture({ onChord: (c) => chords.push(c.notes), now });
+    cap.handle(on(36)); // held with LH
+    advance(200);
+    cap.handle(on(64));
+    cap.handle(on(67));
+    advance(120);
+    expect(chords[1]).toEqual([36, 64, 67]);
   });
 
   it('can exclude held/sustained notes', () => {

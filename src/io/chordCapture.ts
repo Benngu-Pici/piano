@@ -2,7 +2,11 @@ import type { NoteBus } from './bus';
 import type { NoteEvent, Unsubscribe } from './types';
 
 export interface CapturedChord {
-  /** Tập nốt của hợp âm, tăng dần, không trùng. Gồm nốt mới bấm + (tùy chọn) nốt còn giữ/pedal. */
+  /**
+   * Tập nốt của hợp âm, tăng dần, không trùng. Mặc định (an toàn để chấm điểm) = nốt bấm trong
+   * nhóm này + nốt vẫn đang đè phím + nốt pedal từ trước thấp hơn mọi nốt của nhóm (bass).
+   * Nốt ngân khác từ hợp âm trước KHÔNG được gộp (xem `includeSustained`).
+   */
   notes: number[];
   /** Chỉ các nốt noteon thuộc nhóm này (tăng dần, không trùng). */
   newNotes: number[];
@@ -13,14 +17,23 @@ export interface CapturedChord {
   emittedAt: number;
 }
 
+export type SustainMode = 'group' | 'bass' | 'all';
+
 export interface ChordCaptureOptions {
   /** Cửa sổ gom tính từ nốt đầu tiên của nhóm (ms). Mặc định 120. */
   windowMs?: number;
   onChord: (chord: CapturedChord) => void;
   /** Gộp nốt vẫn đang đè phím từ trước (mặc định true). */
   includeHeld?: boolean;
-  /** Gộp nốt đã nhả nhưng pedal còn giữ (mặc định true). */
-  includeSustained?: boolean;
+  /**
+   * Cách gộp nốt đã nhả phím nhưng còn ngân nhờ pedal (BUG-001):
+   * - `'bass'` (mặc định, an toàn để chấm): nốt pedal bấm trong chính nhóm này + nốt pedal từ
+   *   trước nếu THẤP HƠN mọi nốt của nhóm (bass tay trái rồi hợp âm tay phải). Nốt ngân từ hợp
+   *   âm trước nằm ngang/trên bass mới bị bỏ (C → Am không thành Am7).
+   * - `'group'` / `false`: chỉ nốt pedal đã bấm trong chính nhóm này.
+   * - `'all'` / `true`: hành vi cũ — gộp mọi nốt đang ngân nhờ pedal.
+   */
+  includeSustained?: SustainMode | boolean;
   /** Đồng hồ (ms). Mặc định performance.now. */
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -49,7 +62,15 @@ const sortNum = (a: number, b: number) => a - b;
 export function createChordCapture(opts: ChordCaptureOptions): ChordCapture {
   const windowMs = opts.windowMs ?? 120;
   const includeHeld = opts.includeHeld ?? true;
-  const includeSustained = opts.includeSustained ?? true;
+  const sustainOpt = opts.includeSustained;
+  const sustainMode: SustainMode =
+    sustainOpt === undefined
+      ? 'bass'
+      : sustainOpt === true
+        ? 'all'
+        : sustainOpt === false
+          ? 'group'
+          : sustainOpt;
   const now = opts.now ?? (() => performance.now());
   const setTimer = opts.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
   const clearTimer =
@@ -72,7 +93,12 @@ export function createChordCapture(opts: ChordCaptureOptions): ChordCapture {
     if (!g) return;
     const all = new Set(g.notes);
     if (includeHeld) for (const n of pressed) all.add(n);
-    if (includeSustained) for (const n of sustained) all.add(n);
+    if (sustainMode === 'all') {
+      for (const n of sustained) all.add(n);
+    } else if (sustainMode === 'bass' && g.notes.size > 0) {
+      const lowestNew = Math.min(...g.notes);
+      for (const n of sustained) if (n < lowestNew) all.add(n);
+    }
     opts.onChord({
       notes: [...all].sort(sortNum),
       newNotes: [...g.notes].sort(sortNum),

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { strings, t } from '@/content';
 import {
   ensureAudio,
   getAudioStatus,
@@ -19,23 +20,64 @@ import {
   isKeyboardFallbackEnabled,
 } from './keyboardFallback';
 import { createMetronome, type Metronome } from './metronome';
-import { midiStats } from './midiInput';
+import { midiStats, type MidiInputInfo, type MidiStatus } from './midiInput';
 import { midiToLabel } from './noteName';
 import { useMidiInput } from './useMidiInput';
 
-const STATUS_VI: Record<string, string> = {
-  idle: 'Chưa kết nối',
-  requesting: 'Đang xin quyền MIDI…',
-  ready: 'Sẵn sàng',
-  denied: 'Bị từ chối quyền MIDI',
-  unsupported: 'Trình duyệt không hỗ trợ Web MIDI (dùng Chrome/Edge)',
-};
+const D = strings.device;
+const C = strings.common;
 
-const AUDIO_VI: Record<AudioStatus, string> = {
-  idle: 'Chưa bật âm thanh',
-  loading: 'Đang tải tiếng piano…',
-  ready: 'Piano mẫu sẵn sàng',
-  fallback: 'Dùng âm dự phòng (không tải được mẫu)',
+/**
+ * TODO(strings): các key chưa có trong `strings.device.*` / `strings.common.*` — tạm để đây,
+ * xóa khi content-curator thêm vào strings.vi.ts (tên key đề xuất giữ nguyên).
+ */
+const TODO_STRINGS = {
+  statusIdle: 'Chưa kết nối',
+  error: 'Lỗi: {error}',
+  soundingNotes: 'Nốt đang kêu (tính pedal): {notes}',
+  latencyAvg: 'trung bình gần đây: {ms} ms',
+  playThrough: 'Phát tiếng khi bấm',
+  enableAudio: 'Bật âm thanh',
+  volume: 'Âm lượng',
+  testChord: 'Phát hợp âm C',
+  cadenceMajor: 'Cadence C trưởng',
+  cadenceMinor: 'Cadence A thứ',
+  metronomeOn: 'Bật metronome {bpm} BPM',
+  metronomeOff: 'Tắt metronome',
+  beat: 'Phách: {beat}',
+} as const;
+
+const METRO_BPM = 80;
+const EMPTY = '—';
+
+function midiStatusText(
+  status: MidiStatus,
+  inputs: readonly MidiInputInfo[],
+  selectedId: string | null,
+): string {
+  switch (status) {
+    case 'idle':
+      return TODO_STRINGS.statusIdle;
+    case 'requesting':
+      return D.statusRequesting;
+    case 'denied':
+      return D.statusDenied;
+    case 'unsupported':
+      return D.statusUnsupported;
+    case 'ready': {
+      if (inputs.length === 0) return D.statusNoDevice;
+      const sel = inputs.find((i) => i.id === selectedId);
+      const name = sel ? sel.name : inputs.map((i) => i.name).join(', ');
+      return t(D.statusConnected, { name });
+    }
+  }
+}
+
+const AUDIO_TEXT: Record<AudioStatus, string> = {
+  idle: D.audioLocked,
+  loading: D.soundLoading,
+  ready: D.soundReady,
+  fallback: D.soundFallback,
 };
 
 /** Màn hình kiểm tra thiết bị — bản thô, không style (AG-Designer làm sau). */
@@ -107,7 +149,7 @@ export function DeviceCheckRaw() {
     await ensureAudio();
     if (!metro.current) {
       metro.current = createMetronome({
-        bpm: 80,
+        bpm: METRO_BPM,
         beatsPerBar: 4,
         onTick: (t) => setBeat(`${t.bar + 1}.${t.beat + 1}`),
       });
@@ -117,25 +159,33 @@ export function DeviceCheckRaw() {
     setMetroOn(!metroOn);
   };
 
+  const held = midi.heldNotes.map(midiToLabel).join(' ') || EMPTY;
+  const sounding = midi.soundingNotes.map(midiToLabel).join(' ') || EMPTY;
+
   return (
     <section>
-      <h2>Kiểm tra thiết bị</h2>
+      <h2>{D.title}</h2>
+      <p>{D.subtitle}</p>
 
-      <h3>MIDI</h3>
-      <p>Trạng thái: {STATUS_VI[midi.status] ?? midi.status}</p>
-      {midi.error && <p>Lỗi: {midi.error}</p>}
+      <h3>{D.midiSection}</h3>
+      <p>
+        {D.status}: {midiStatusText(midi.status, midi.inputs, midi.selectedId)}
+      </p>
+      {midi.error && <p>{t(TODO_STRINGS.error, { error: midi.error })}</p>}
       {(midi.status === 'idle' || midi.status === 'denied') && (
         <button type="button" onClick={() => void midi.init()}>
-          Kết nối MIDI
+          {D.requestAccess}
         </button>
       )}
       <label>
-        Thiết bị:{' '}
+        {D.selectInput}:{' '}
         <select
           value={midi.selectedId ?? ''}
           onChange={(e) => midi.select(e.target.value === '' ? null : e.target.value)}
         >
-          <option value="">Tất cả thiết bị ({midi.inputs.length})</option>
+          <option value="">
+            {D.allInputs} ({midi.inputs.length})
+          </option>
           {midi.inputs.map((i) => (
             <option key={i.id} value={i.id}>
               {i.name}
@@ -144,25 +194,31 @@ export function DeviceCheckRaw() {
           ))}
         </select>
       </label>
-      {midi.status === 'ready' && midi.inputs.length === 0 && (
-        <p>Chưa thấy đàn. Cắm cáp USB — trang sẽ tự nhận.</p>
+      {midi.status === 'ready' && midi.inputs.length > 0 && midi.heldNotes.length === 0 && (
+        <p>{D.pressAnyKey}</p>
       )}
 
       <p>
-        Nốt đang giữ: {midi.heldNotes.map(midiToLabel).join(' ') || '—'}
+        {t(D.notesHeld, { notes: held })}
         <br />
-        Nốt đang kêu (tính pedal): {midi.soundingNotes.map(midiToLabel).join(' ') || '—'}
+        {t(TODO_STRINGS.soundingNotes, { notes: sounding })}
         <br />
-        Pedal: {midi.sustain ? 'đạp' : 'nhả'}
+        {t(D.sustainPedal, { state: midi.sustain ? D.pedalDown : D.pedalUp })}
       </p>
       <p>
-        Độ trễ event: {midi.lastLatencyMs === null ? '—' : `${midi.lastLatencyMs.toFixed(1)} ms`}{' '}
-        (TB 50 event: {avgLatency === null ? '—' : `${avgLatency.toFixed(1)} ms`})
+        {t(D.latency, {
+          ms: midi.lastLatencyMs === null ? EMPTY : midi.lastLatencyMs.toFixed(1),
+        })}{' '}
+        (
+        {t(TODO_STRINGS.latencyAvg, {
+          ms: avgLatency === null ? EMPTY : avgLatency.toFixed(1),
+        })}
+        )
       </p>
 
       <label>
-        <input type="checkbox" checked={kb} onChange={toggleKb} /> Dùng bàn phím máy tính (A S D F G
-        H J K L ; = phím trắng, W E T Y U O P = phím đen, Z/X = đổi quãng tám)
+        <input type="checkbox" checked={kb} onChange={toggleKb} /> {D.fallbackKeyboard} (
+        {D.fallbackHelp})
       </label>
       <br />
       <label>
@@ -171,18 +227,18 @@ export function DeviceCheckRaw() {
           checked={playThrough}
           onChange={(e) => setPlayThrough(e.target.checked)}
         />{' '}
-        Phát tiếng khi bấm
+        {TODO_STRINGS.playThrough}
       </label>
 
-      <h3>Âm thanh</h3>
-      <p>{AUDIO_VI[audioStatus]}</p>
+      <h3>{D.audioSection}</h3>
+      <p>{AUDIO_TEXT[audioStatus]}</p>
       {audioStatus === 'idle' && (
         <button type="button" onClick={() => void ensureAudio()}>
-          Bật âm thanh
+          {TODO_STRINGS.enableAudio}
         </button>
       )}
       <label>
-        Âm lượng:{' '}
+        {TODO_STRINGS.volume}:{' '}
         <input
           type="range"
           min={0}
@@ -195,30 +251,30 @@ export function DeviceCheckRaw() {
             setVolume(v);
           }}
         />{' '}
-        {Math.round(vol * 100)}%
+        {t(C.percent, { n: Math.round(vol * 100) })}
       </label>
       <div>
         <button type="button" onClick={() => void ensureAudio().then(() => playNote(60))}>
-          Phát C4
+          {D.testSound}
         </button>{' '}
         <button
           type="button"
           onClick={() => void ensureAudio().then(() => playChord([48, 60, 64, 67]))}
         >
-          Phát hợp âm C
+          {TODO_STRINGS.testChord}
         </button>{' '}
         <button type="button" onClick={() => playCadence(0)}>
-          Cadence C trưởng
+          {TODO_STRINGS.cadenceMajor}
         </button>{' '}
         <button type="button" onClick={() => playCadence(9, 'minor')}>
-          Cadence A thứ
+          {TODO_STRINGS.cadenceMinor}
         </button>{' '}
         <button type="button" onClick={() => void toggleMetro()}>
-          {metroOn ? 'Tắt metronome' : 'Bật metronome 80'}
+          {metroOn ? TODO_STRINGS.metronomeOff : t(TODO_STRINGS.metronomeOn, { bpm: METRO_BPM })}
         </button>{' '}
-        {metroOn && <span>Phách: {beat}</span>}{' '}
+        {metroOn && <span>{t(TODO_STRINGS.beat, { beat })}</span>}{' '}
         <button type="button" onClick={stopAll}>
-          Dừng
+          {C.stop}
         </button>
       </div>
     </section>

@@ -25,6 +25,7 @@ export {
   type ChordCapture,
   type ChordCaptureOptions,
   type CapturedChord,
+  type SustainMode,
 } from './chordCapture';
 export {
   KEYBOARD_MAP,
