@@ -56,6 +56,8 @@ export interface SessionStats {
   accuracy: number;
   avgReactionMs: number | null;
   bestStreak: number;
+  /** Graded tries incl. retries (T-054; absent on older rows). */
+  tries?: number;
 }
 
 export interface SessionRow {

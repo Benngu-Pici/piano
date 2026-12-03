@@ -31,7 +31,8 @@ beforeEach(async () => {
 
 describe('ChordDrillRaw', () => {
   it('Enter starts, MIDI chord is graded, Esc stops and saves', async () => {
-    render(<ChordDrillRaw />);
+    const { container } = render(<ChordDrillRaw />);
+    expect(container.querySelector('main')).toBeNull(); // BUG-008: App owns <main>
     key('Enter');
     const prompt = screen.getByTestId('drill-prompt').textContent ?? '';
     expect(prompt.length).toBeGreaterThan(0);
@@ -70,14 +71,20 @@ describe('ChordDrillRaw', () => {
     expect(screen.getByText(/Xong phiên tập/)).toBeTruthy();
     await vi.waitFor(async () => {
       expect(await db.attempts.count()).toBe(1);
-      expect((await db.sessions.toArray())[0]?.stats).toMatchObject({ wrong: 1 });
+      // stopped after a wrong try → the question counts as wrong (per-question scoring)
+      expect((await db.sessions.toArray())[0]?.stats).toMatchObject({
+        wrong: 1,
+        total: 1,
+        tries: 1,
+      });
     });
   });
 });
 
 describe('EarDegreeRaw', () => {
   it('Enter starts, digits answer, Esc stops', async () => {
-    render(<EarDegreeRaw />);
+    const { container } = render(<EarDegreeRaw />);
+    expect(container.querySelector('main')).toBeNull();
     key('Enter');
     expect(screen.getByTestId('ear-status').textContent).toMatch(/I–IV–V–I/);
     // cadence resolves immediately in the mock; target follows after the gap

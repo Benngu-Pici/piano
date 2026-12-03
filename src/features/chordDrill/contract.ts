@@ -3,6 +3,11 @@
  * keep it stable, add fields rather than rename/remove.
  *
  * The page uses `useChordDrill(config)` → {@link ChordDrillApi}.
+ *
+ * Scoring (T-054) is per QUESTION, not per try: a prompt counts as correct only if its first
+ * graded try is correct. Wrong tries keep the prompt on screen (retry allowed), are stored as
+ * attempt rows (`detail.tryIndex`) and appear in `feedback` / `history`, but `score.correct /
+ * wrong / total` count prompts; `score.tries` counts graded tries.
  */
 import type { ChordQuality, KeyName } from '@/content';
 import type { MatchReason } from '@/engine';
@@ -28,7 +33,7 @@ export interface ChordDrillConfig {
   inversions: DrillInversion[];
   /** Number of prompts in the session; undefined = endless (until Esc). */
   count?: number;
-  /** Per-prompt time limit (ms). On expiry the attempt is wrong (`reason: 'timeout'`) and the
+  /** Per-prompt time limit (ms). On expiry the prompt is wrong (`reason: 'timeout'`) and the
    *  drill moves on. Undefined = no limit. */
   timeLimitMs?: number;
 }
@@ -60,7 +65,7 @@ export interface ChordDrillPrompt {
 /** Why an attempt failed (engine reasons + drill-specific ones). */
 export type ChordDrillReason = MatchReason | 'timeout' | 'skipped';
 
-/** Result of the latest attempt on the current prompt. */
+/** Result of the latest try on the current prompt. */
 export interface ChordDrillFeedback {
   /** 'idle' = no attempt on this prompt yet. */
   status: 'idle' | 'correct' | 'wrong';
@@ -78,9 +83,17 @@ export interface ChordDrillFeedback {
   extraNames: string[];
   /** Prompt shown → last note of the chord (ms). Null when not measured. */
   reactionMs: number | null;
+  /** 0-based index of this graded try on the current prompt (1 = first retry); null when idle,
+   *  skipped or timed out. (T-054) */
+  tryIndex: number | null;
+  /** Wrong graded tries on the current prompt so far, including this one. (T-054) */
+  wrongTries: number;
+  /** True only when this try is correct AND it was the first graded try, i.e. the prompt
+   *  counts as correct in `score`. A correct retry has `status: 'correct'` but false here. */
+  scoredCorrect: boolean;
 }
 
-/** One past attempt (newest first in `history`). */
+/** One past try (newest first in `history`); a prompt with retries has several items. */
 export interface ChordDrillHistoryItem {
   promptId: string;
   symbol: string;
@@ -91,6 +104,8 @@ export interface ChordDrillHistoryItem {
   reactionMs: number | null;
   /** Wall-clock ms. */
   at: number;
+  /** 0-based graded-try index on that prompt; null for skipped / timeout. (T-054) */
+  tryIndex: number | null;
 }
 
 export type ChordDrillStatus = 'idle' | 'running' | 'finished';
@@ -101,10 +116,11 @@ export interface ChordDrillState {
   /** Current prompt; null before start. Kept after finish for the summary. */
   prompt: ChordDrillPrompt | null;
   feedback: ChordDrillFeedback;
+  /** Per-question score (see file header); `score.tries` = graded tries incl. retries. */
   score: ScoreSummary;
-  /** Current run of consecutive correct attempts. */
+  /** Current run of consecutive prompts correct on the first try (a wrong try resets it). */
   streak: number;
-  /** Last attempts, newest first (max 20). */
+  /** Last tries, newest first (max 20). */
   history: ChordDrillHistoryItem[];
   /** Hint shown for the current prompt (page highlights `prompt.targetMidi`). */
   hintShown: boolean;

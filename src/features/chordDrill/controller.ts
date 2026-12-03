@@ -16,6 +16,7 @@ import {
 } from '../shared/persistence';
 import {
   applyOutcome,
+  applyWrongTry,
   EMPTY_SCORE,
   summarize,
   type AttemptOutcome,
@@ -134,6 +135,9 @@ export function createChordDrillController(
   let shownAt = 0;
   /** Current prompt is done (correct/timeout); waiting for auto-advance. */
   let resolved = false;
+  /** Graded tries / wrong graded tries on the current prompt (per-question scoring, T-054). */
+  let promptTries = 0;
+  let promptWrongTries = 0;
   let advanceTimer: unknown = null;
   let limitTimer: unknown = null;
   let capture: ChordCapture | null = null;
@@ -206,12 +210,18 @@ export function createChordDrillController(
 
   /* ---------------- flow ---------------- */
 
-  const record = (
-    prompt: ChordDrillPrompt,
-    feedback: ChordDrillFeedback,
-    outcome: AttemptOutcome,
-  ) => {
+  /** Finishes the current prompt in the score (per question). */
+  const scorePrompt = (outcome: AttemptOutcome) => {
     acc = applyOutcome(acc, outcome);
+  };
+
+  /** Outcome of a prompt that ends without a correct try (skip / timeout / stop). */
+  const unansweredOutcome = (kind: 'wrong' | 'skipped'): AttemptOutcome =>
+    // tries were already counted by applyWrongTry; a skip after a wrong try is a wrong prompt
+    promptWrongTries > 0 ? { kind: 'wrong', tries: 0 } : { kind, tries: 0 };
+
+  /** Stores one try / skip / timeout as an attempt row and prepends it to the history. */
+  const record = (prompt: ChordDrillPrompt, feedback: ChordDrillFeedback) => {
     const at = wallNow();
     const item: ChordDrillHistoryItem = {
       promptId: prompt.id,
@@ -222,7 +232,10 @@ export function createChordDrillController(
       reason: feedback.reason,
       reactionMs: feedback.reactionMs,
       at,
+      tryIndex: feedback.tryIndex,
     };
+    // index of this row among the rows of the prompt (graded tries first, then skip/timeout)
+    const tryIndex = feedback.tryIndex ?? promptTries;
     const sid = sessionId;
     const hinted = state.hintShown;
     queue.run((p) =>
@@ -244,6 +257,9 @@ export function createChordDrillController(
           missing: feedback.missing,
           extra: feedback.extra,
           hinted,
+          promptId: prompt.id,
+          tryIndex,
+          firstTry: tryIndex === 0,
         },
       }),
     );
@@ -258,8 +274,9 @@ export function createChordDrillController(
       const p = state.prompt;
       if (!p || resolved || state.status !== 'running') return;
       resolved = true;
-      const feedback = failedFeedback('timeout');
-      const history = record(p, feedback, { kind: 'wrong' });
+      const feedback = { ...failedFeedback('timeout'), wrongTries: promptWrongTries };
+      const history = record(p, feedback);
+      scorePrompt(unansweredOutcome('wrong'));
       set({
         feedback,
         history,
@@ -281,6 +298,8 @@ export function createChordDrillController(
 
   const showPrompt = (prompt: ChordDrillPrompt) => {
     resolved = false;
+    promptTries = 0;
+    promptWrongTries = 0;
     shownAt = now();
     set({ prompt, feedback: IDLE_FEEDBACK, hintShown: false });
     armTimeLimit();
@@ -306,6 +325,16 @@ export function createChordDrillController(
   const finish = () => {
     clearTimers();
     detachInput();
+    // Stopped on a prompt already failed by a wrong try → that question counts as wrong.
+    if (state.prompt && !resolved && promptWrongTries > 0) {
+      resolved = true;
+      scorePrompt(unansweredOutcome('wrong'));
+      set({
+        score: summarize(acc),
+        streak: acc.streak,
+        progress: { ...state.progress, current: state.progress.current + 1 },
+      });
+    }
     const sid = sessionId;
     sessionId = null;
     if (sid) {
@@ -320,12 +349,26 @@ export function createChordDrillController(
     const p = state.prompt;
     if (state.status !== 'running' || !p || resolved) return;
     if (!isGradable(notes)) return;
-    const feedback = gradeChord(p, notes, Math.round(reactionMs));
+    const graded = gradeChord(p, notes, Math.round(reactionMs));
+    const tryIndex = promptTries++;
+    if (graded.status === 'wrong') promptWrongTries++;
+    const feedback: ChordDrillFeedback = {
+      ...graded,
+      tryIndex,
+      wrongTries: promptWrongTries,
+      scoredCorrect: graded.status === 'correct' && promptWrongTries === 0,
+    };
     if (feedback.status === 'correct') {
       resolved = true;
       if (limitTimer !== null) clearTimer(limitTimer);
       limitTimer = null;
-      const history = record(p, feedback, { kind: 'correct', reactionMs: feedback.reactionMs });
+      const history = record(p, feedback);
+      // first-try correct → correct (+ reaction time); correct retry → the prompt is wrong
+      scorePrompt(
+        feedback.scoredCorrect
+          ? { kind: 'correct', reactionMs: feedback.reactionMs }
+          : { kind: 'wrong', tries: 1 },
+      );
       set({
         feedback,
         history,
@@ -335,7 +378,8 @@ export function createChordDrillController(
       });
       scheduleAdvance();
     } else {
-      const history = record(p, feedback, { kind: 'wrong' });
+      const history = record(p, feedback);
+      acc = applyWrongTry(acc);
       set({ feedback, history, score: summarize(acc), streak: acc.streak });
     }
   };
@@ -373,8 +417,9 @@ export function createChordDrillController(
     if (state.status !== 'running' || !p) return;
     if (!resolved) {
       resolved = true;
-      const feedback = failedFeedback('skipped');
-      const history = record(p, feedback, { kind: 'skipped' });
+      const feedback = { ...failedFeedback('skipped'), wrongTries: promptWrongTries };
+      const history = record(p, feedback);
+      scorePrompt(unansweredOutcome('skipped'));
       set({
         feedback,
         history,

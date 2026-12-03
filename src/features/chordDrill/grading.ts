@@ -12,6 +12,9 @@ export const IDLE_FEEDBACK: Readonly<ChordDrillFeedback> = {
   missingNames: [],
   extraNames: [],
   reactionMs: null,
+  tryIndex: null,
+  wrongTries: 0,
+  scoredCorrect: false,
 };
 
 /** Fewer distinct pitch classes than this is treated as noise (a stray key), not an attempt. */
@@ -44,6 +47,9 @@ export function gradeChord(
     missingNames: r.missing.map(name),
     extraNames: r.extra.map(name),
     reactionMs,
+    tryIndex: null,
+    wrongTries: 0,
+    scoredCorrect: false,
   };
 }
 

@@ -123,7 +123,7 @@ describe('chord drill controller', () => {
     expect(ctrl.getState().feedback.status).toBe('correct');
   });
 
-  it('wrong chord keeps the prompt, counts the miss and resets the streak', async () => {
+  it('wrong chord keeps the prompt; the prompt is scored once (per question), tries counted', async () => {
     const { ctrl, calls } = make(C_AND_D);
     ctrl.start();
     play([60, 64, 67]);
@@ -137,20 +137,76 @@ describe('chord drill controller', () => {
     expect(s.feedback).toMatchObject({ status: 'wrong', reason: 'wrong-notes' });
     expect(s.feedback.missingNames).toEqual(['F♯']);
     expect(s.feedback.extraNames).toEqual(['F']);
+    expect(s.feedback).toMatchObject({ tryIndex: 0, wrongTries: 1, scoredCorrect: false });
     expect(s.prompt?.id).toBe(promptId);
     expect(s.streak).toBe(0);
-    expect(s.score).toMatchObject({ correct: 1, wrong: 1, total: 2, bestStreak: 1 });
+    // the prompt is not finished yet: only the try is counted
+    expect(s.score).toMatchObject({ correct: 1, wrong: 0, total: 1, tries: 2, bestStreak: 1 });
+    expect(s.progress.current).toBe(1);
 
-    play([62, 66, 69]);
+    advance(300);
+    play([62, 66, 69]); // correct retry → prompt done, but scored wrong
     s = ctrl.getState();
-    expect(s.feedback.status).toBe('correct');
-    expect(s.history.map((h) => h.ok)).toEqual([true, false, true]);
+    expect(s.feedback).toMatchObject({
+      status: 'correct',
+      tryIndex: 1,
+      wrongTries: 1,
+      scoredCorrect: false,
+    });
+    expect(s.score).toMatchObject({
+      correct: 1,
+      wrong: 1,
+      total: 2,
+      tries: 3,
+      accuracy: 0.5,
+      avgReactionMs: 20, // first prompt only; the retry's reaction time is excluded
+    });
+    expect(s.streak).toBe(0);
+    expect(s.progress.current).toBe(2);
+    expect(s.history.map((h) => [h.ok, h.tryIndex])).toEqual([
+      [true, 1],
+      [false, 0],
+      [true, 0],
+    ]);
     await ctrl.whenIdle();
     expect(calls.attempts.map((a) => a.ok)).toEqual([true, false, true]);
     expect(calls.attempts[1]?.detail).toMatchObject({
       reason: 'wrong-notes',
       played: [62, 65, 69],
+      promptId,
+      tryIndex: 0,
+      firstTry: true,
     });
+    expect(calls.attempts[2]?.detail).toMatchObject({ promptId, tryIndex: 1, firstTry: false });
+  });
+
+  it('skip or stop after a wrong try scores the prompt as wrong (not skipped)', async () => {
+    const { ctrl, calls } = make(C_AND_D);
+    ctrl.start();
+    ctrl.submit([60, 63, 67]); // Cm instead of C
+    ctrl.skip();
+    let s = ctrl.getState();
+    expect(s.score).toMatchObject({ correct: 0, wrong: 1, skipped: 0, total: 1, tries: 1 });
+    expect(s.progress.current).toBe(1);
+    ctrl.submit([62, 65, 69]); // Dm instead of D
+    ctrl.stop();
+    s = ctrl.getState();
+    expect(s.status).toBe('finished');
+    expect(s.score).toMatchObject({ wrong: 2, total: 2, tries: 2 });
+    await ctrl.whenIdle();
+    expect(calls.attempts[1]?.detail).toMatchObject({ reason: 'skipped', tryIndex: 1 });
+    expect(calls.end).toEqual([
+      { id: 'id0', stats: expect.objectContaining({ wrong: 2, total: 2, tries: 2 }) as unknown },
+    ]);
+  });
+
+  it('time limit after a wrong try: one wrong prompt, one try', () => {
+    const { ctrl } = make({ ...C_AND_D, timeLimitMs: 3000 });
+    ctrl.start();
+    ctrl.submit([60, 63, 67]);
+    advance(3000);
+    expect(ctrl.getState().feedback).toMatchObject({ reason: 'timeout', wrongTries: 1 });
+    expect(ctrl.getState().score).toMatchObject({ wrong: 1, total: 1, tries: 1 });
   });
 
   it('ignores stray single notes and input while advancing', () => {
@@ -216,7 +272,7 @@ describe('chord drill controller', () => {
     expect(ctrl.getState().feedback).toMatchObject({ status: 'wrong', reason: 'timeout' });
     advance(400);
     expect(ctrl.getState().prompt?.symbol).toBe('D');
-    expect(ctrl.getState().score.wrong).toBe(1);
+    expect(ctrl.getState().score).toMatchObject({ wrong: 1, total: 1, tries: 0 });
   });
 
   it('checks inversions (bass note)', () => {
@@ -332,11 +388,12 @@ describe('chord drill persistence (Dexie)', () => {
       feature: 'chordDrill',
       endedAt: wall,
       config: { keys: ['C', 'D'], count: null },
-      stats: { correct: 1, wrong: 1, total: 2 },
+      stats: { correct: 0, wrong: 1, total: 1, tries: 2 },
     });
     const attempts = await getSessionAttempts('db0');
     expect(attempts.map((a) => a.ok)).toEqual([false, true]);
-    expect(attempts[0]?.detail).toMatchObject({ reason: 'wrong-notes' });
+    expect(attempts[0]?.detail).toMatchObject({ reason: 'wrong-notes', tryIndex: 0 });
+    expect(attempts[1]?.detail).toMatchObject({ tryIndex: 1 });
     expect(await db.practiceLog.get('2026-12-07')).toEqual({
       date: '2026-12-07',
       minutes: 5,

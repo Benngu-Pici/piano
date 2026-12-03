@@ -82,8 +82,9 @@ export function EarDegreeRaw() {
         : strings.ear.question;
 
   return (
-    <main>
-      <h1>{strings.ear.title}</h1>
+    // <section>, not <main>: the App shell already provides <main id="main"> (BUG-008).
+    <section aria-labelledby="ear-title">
+      <h1 id="ear-title">{strings.ear.title}</h1>
       <p>{strings.ear.subtitle}</p>
 
       <section aria-label={strings.common.settings}>
@@ -250,6 +251,6 @@ export function EarDegreeRaw() {
         </ol>
       )}
       {ear.storageError && <p role="alert">{strings.errors.storageFailed}</p>}
-    </main>
+    </section>
   );
 }

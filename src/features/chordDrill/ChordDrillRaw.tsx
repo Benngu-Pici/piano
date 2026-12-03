@@ -43,21 +43,39 @@ function useDrillShortcuts(api: ChordDrillApi) {
   }, []);
 }
 
+/**
+ * "Đang giữ: …" line + device warning. Isolated so that held-note changes re-render only this
+ * component, not the whole drill screen (BUG-007).
+ */
+function HeldNotesLine() {
+  const midi = useMidiInput();
+  return (
+    <section>
+      <p>
+        {t(strings.device.notesHeld, {
+          notes: midi.heldNotes.map((n) => midiToLabel(n)).join(' ') || '–',
+        })}
+      </p>
+      {midi.inputs.length === 0 && <p>{strings.home.deviceWarning}</p>}
+    </section>
+  );
+}
+
 /** Unstyled, fully playable Chord Drill screen (T-051). Styling comes in T-031. */
 export function ChordDrillRaw() {
   const [config, setConfig] = useState<ChordDrillConfig>(() =>
     defaultChordDrillConfig(useSettings.getState().preferredKeys),
   );
   const drill = useChordDrill(config);
-  const midi = useMidiInput();
   useDrillShortcuts(drill);
 
   const running = drill.status === 'running';
   const { prompt, feedback, score } = drill;
 
   return (
-    <main>
-      <h1>{strings.drill.title}</h1>
+    // <section>, not <main>: the App shell already provides <main id="main"> (BUG-008).
+    <section aria-labelledby="drill-title">
+      <h1 id="drill-title">{strings.drill.title}</h1>
       <p>{strings.drill.subtitle}</p>
 
       <section aria-label={strings.drill.setupTitle}>
@@ -217,14 +235,7 @@ export function ChordDrillRaw() {
         )}
       </section>
 
-      <section>
-        <p>
-          {t(strings.device.notesHeld, {
-            notes: midi.heldNotes.map((n) => midiToLabel(n)).join(' ') || '–',
-          })}
-        </p>
-        {midi.inputs.length === 0 && <p>{strings.home.deviceWarning}</p>}
-      </section>
+      <HeldNotesLine />
 
       {drill.history.length > 0 && (
         <ol>
@@ -238,6 +249,6 @@ export function ChordDrillRaw() {
         </ol>
       )}
       {drill.storageError && <p role="alert">{strings.errors.storageFailed}</p>}
-    </main>
+    </section>
   );
 }

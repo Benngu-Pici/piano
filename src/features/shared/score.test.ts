@@ -1,4 +1,4 @@
-import { applyOutcome, EMPTY_SCORE, summarize } from './score';
+import { applyOutcome, applyWrongTry, EMPTY_SCORE, summarize } from './score';
 
 describe('score', () => {
   it('tracks streaks, accuracy and mean reaction of correct attempts', () => {
@@ -17,6 +17,24 @@ describe('score', () => {
       accuracy: 0.6,
       avgReactionMs: 1500,
       bestStreak: 2,
+      tries: 4,
+    });
+  });
+
+  it('wrong tries count tries and break the streak; the question is scored once', () => {
+    let acc = applyOutcome(EMPTY_SCORE, { kind: 'correct', reactionMs: 500 });
+    acc = applyWrongTry(acc);
+    acc = applyWrongTry(acc);
+    expect(acc.streak).toBe(0);
+    acc = applyOutcome(acc, { kind: 'wrong', tries: 1 }); // eventually right
+    acc = applyOutcome(acc, { kind: 'wrong', tries: 0 }); // timeout
+    expect(summarize(acc)).toMatchObject({
+      correct: 1,
+      wrong: 2,
+      total: 3,
+      tries: 4,
+      avgReactionMs: 500,
+      bestStreak: 1,
     });
   });
 
