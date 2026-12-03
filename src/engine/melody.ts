@@ -11,9 +11,18 @@
  * (`1 → 0`, `5 → 4`, `8 → 7`, `-5 → -3`, `-7 → -1`).
  */
 import { mod12, parseKey, pitchClass } from './notes';
+import {
+  durationsToOnsets,
+  generateRhythm,
+  gradeRhythm,
+  PHRASE_BEATS,
+  type GradeRhythmOptions,
+  type RhythmGrade,
+  type RhythmLevelId,
+} from './rhythm';
 import type { Alteration, DegreeNumber, Key } from './types';
 
-export type MelodyLevelId = 'm1' | 'm2' | 'm3' | 'm4' | 'm5' | 'm6' | 'm7' | 'm8';
+export type MelodyLevelId = 'm1' | 'm2' | 'm3' | 'm4' | 'm5' | 'm6' | 'm7' | 'm8' | 'm6h';
 
 /** Where a melody may start/end: the tonic (degree 1), a tonic-triad tone (1/3/5), or anywhere. */
 export type MelodyAnchor = 'tonic' | 'chordTone' | 'any';
@@ -33,8 +42,15 @@ export interface MelodyLevel {
   endOn: MelodyAnchor;
   /** Insert chromatic passing tones (♯/♭) between two diatonic notes a whole tone apart. */
   chromatic: boolean;
-  /** Generate in minor: the key's tonic is kept and the mode forced to (natural) minor. */
-  minor?: boolean;
+  /**
+   * Generate in minor: the key's tonic is kept and the mode forced to minor.
+   * - `true` / `'natural'` — natural minor (♭7 throughout).
+   * - `'harmonic'` — harmonic minor as sung in practice: a 7th that moves **up by step to the
+   *   tonic** (7 → 1↑, or 7↓ → 1) is raised to the leading tone ♯7 (token `alter: 1`); every
+   *   other 7th stays ♭7, so the augmented 2nd ♭6–♯7 never occurs. The generator also requires
+   *   at least one such 7 → 1 resolution when the degree pool allows it.
+   */
+  minor?: boolean | 'natural' | 'harmonic';
   /** When set, at least one interval of at least this many steps must occur. */
   requireLeap?: number;
   /** When true, at least one note must lie below the tonic (e.g. low 5 / low 6). */
@@ -53,10 +69,16 @@ export interface DegreeToken {
 export interface GeneratedMelody {
   degrees: DegreeToken[];
   midi: number[];
-  /** Key actually used (mode is 'minor' for levels with `minor: true`). */
+  /** Key actually used (mode is 'minor' for levels with `minor` set). */
   key: Key;
   /** MIDI number of degree 1 in the tonic octave. */
   tonicMidi: number;
+  /** Rhythm level used, when `opts.rhythm` was given. */
+  rhythm?: RhythmLevelId;
+  /** Duration of each note in beats (quarter = 1), when `opts.rhythm` was given. */
+  durations?: number[];
+  /** Onset of each note in beats from the start of the phrase, when `opts.rhythm` was given. */
+  onsets?: number[];
 }
 
 /** The 8 melody levels following docs/CURRICULUM.md (stages 1–4). Names come from content. */
@@ -153,6 +175,18 @@ export const MELODY_LEVELS: readonly MelodyLevel[] = [
     endOn: 'chordTone',
     chromatic: true,
   },
+  // Stage 3b: like m6 but in harmonic minor (leading tone ♯7 resolving to the tonic).
+  {
+    id: 'm6h',
+    length: [6, 8],
+    degrees: [-5, -6, -7, 1, 2, 3, 4, 5, 6, 7, 8],
+    maxLeap: 4,
+    stepwiseRatio: 0.5,
+    startOn: 'chordTone',
+    endOn: 'tonic',
+    chromatic: false,
+    minor: 'harmonic',
+  },
 ];
 
 /** Looks up a level by id. Throws on unknown ids. */
@@ -160,6 +194,13 @@ export function getMelodyLevel(id: string): MelodyLevel {
   const level = MELODY_LEVELS.find((l) => l.id === id);
   if (!level) throw new Error(`Unknown melody level: "${id}"`);
   return level;
+}
+
+export interface GenerateMelodyOptions {
+  /** Also generate a rhythm of this level (durations / onsets in beats). */
+  rhythm?: RhythmLevelId;
+  /** Phrase length in beats for the rhythm. Default {@link PHRASE_BEATS} (two 4/4 bars). */
+  beats?: number;
 }
 
 /** Singable range: C3..G5. */
@@ -239,6 +280,11 @@ function isWholeToneStep(a: number, b: number, semis: readonly number[]): boolea
   return Math.abs(a - b) === 1 && Math.abs(stepSemitones(a, semis) - stepSemitones(b, semis)) === 2;
 }
 
+/** True for a 7th moving up by step to the tonic (where harmonic minor raises the 7th). */
+function isLeadingResolution(from: number, to: number): boolean {
+  return mod7(from) === 6 && to === from + 1;
+}
+
 /** Depth-first search with randomised candidate order for a diatonic skeleton. */
 function searchSkeleton(
   level: MelodyLevel,
@@ -252,6 +298,8 @@ function searchSkeleton(
   const needSteps = Math.ceil(level.stepwiseRatio * intervals - 1e-9);
   const path: number[] = [];
   let budget = 4000;
+  const needResolution =
+    level.minor === 'harmonic' && pool.some((s) => mod7(s) === 6 && pool.includes(s + 1));
 
   const leafOk = (): boolean => {
     let leap = 0;
@@ -264,6 +312,8 @@ function searchSkeleton(
     }
     if (level.requireLeap !== undefined && leap < level.requireLeap) return false;
     if (level.requireBelowTonic === true && !path.some((s) => s < 0)) return false;
+    if (needResolution && !path.some((s, k) => k > 0 && isLeadingResolution(path[k - 1] ?? 0, s)))
+      return false;
     return passable >= passCount;
   };
 
@@ -337,6 +387,12 @@ function chooseTonicMidi(tonicPc: number, lo: number, hi: number): number {
  * down); `maxLeap`/`stepwiseRatio`/gap-fill apply to the diatonic notes. The register is chosen
  * from the level's degree pool so every note lies in C3..G5.
  *
+ * Minor levels: see {@link MelodyLevel.minor} (harmonic minor raises a 7th resolving to 1).
+ *
+ * With `opts.rhythm`, a rhythm with exactly one duration per note is generated afterwards
+ * ({@link generateRhythm}, default 8 beats = two 4/4 bars) and returned as `durations` /
+ * `onsets`; the pitches are identical to a call without `opts.rhythm` for the same rng seed.
+ *
  * Deterministic for a deterministic `rng` (returns [0, 1)). Throws when a custom level's
  * constraints cannot be satisfied.
  */
@@ -344,10 +400,12 @@ export function generateMelody(
   level: MelodyLevel | MelodyLevelId,
   key: Key | string,
   rng: () => number = Math.random,
+  opts: GenerateMelodyOptions = {},
 ): GeneratedMelody {
   const lvl = typeof level === 'string' ? getMelodyLevel(level) : level;
   const parsed = parseKey(key);
-  const effKey: Key = lvl.minor === true ? { tonic: parsed.tonic, mode: 'minor' } : parsed;
+  const minor = lvl.minor !== undefined && lvl.minor !== false;
+  const effKey: Key = minor ? { tonic: parsed.tonic, mode: 'minor' } : parsed;
   const semis = scaleSemis(effKey.mode);
   const pool = [...new Set(lvl.degrees.map(degreeToStep))].sort((a, b) => a - b);
   const [minLen, maxLen] = lvl.length;
@@ -365,9 +423,18 @@ export function generateMelody(
   }
   if (skeleton === null) throw new Error(`Cannot generate a melody for level ${lvl.id}`);
 
-  // Choose which whole-tone steps get a chromatic passing tone.
+  // Harmonic minor: raise a 7th that resolves up to the tonic.
+  const raised = new Set<number>();
+  if (lvl.minor === 'harmonic') {
+    for (let i = 0; i + 1 < skeleton.length; i++) {
+      if (isLeadingResolution(skeleton[i] ?? 0, skeleton[i + 1] ?? 0)) raised.add(i);
+    }
+  }
+
+  // Choose which whole-tone steps get a chromatic passing tone (never next to a raised 7th).
   const eligible: number[] = [];
   for (let i = 1; i < skeleton.length; i++) {
+    if (raised.has(i) || raised.has(i - 1)) continue;
     if (isWholeToneStep(skeleton[i - 1] ?? 0, skeleton[i] ?? 0, semis)) eligible.push(i);
   }
   const chosen = new Set<number>();
@@ -391,10 +458,20 @@ export function generateMelody(
       degrees.push(stepToToken(from, up ? 1 : -1));
       midi.push(tonicMidi + stepSemitones(from, semis) + (up ? 1 : -1));
     }
-    degrees.push(stepToToken(step));
-    midi.push(tonicMidi + stepSemitones(step, semis));
+    const up = raised.has(i) ? 1 : 0;
+    degrees.push(stepToToken(step, up));
+    midi.push(tonicMidi + stepSemitones(step, semis) + up);
   });
-  return { degrees, midi, key: effKey, tonicMidi };
+  const out: GeneratedMelody = { degrees, midi, key: effKey, tonicMidi };
+  if (opts.rhythm !== undefined) {
+    const durations = generateRhythm(opts.rhythm, opts.beats ?? PHRASE_BEATS, rng, {
+      notes: midi.length,
+    });
+    out.rhythm = opts.rhythm;
+    out.durations = durations;
+    out.onsets = durationsToOnsets(durations);
+  }
+  return out;
 }
 
 /**
@@ -449,6 +526,22 @@ export function gradeMelody(
   played: readonly number[],
   opts: GradeMelodyOptions = {},
 ): MelodyGrade {
+  return alignMelody(target, played, opts).grade;
+}
+
+interface AlignOp {
+  verdict: NoteVerdict;
+  /** Target index, -1 for 'extra'. */
+  t: number;
+  /** Played index, -1 for 'missing'. */
+  p: number;
+}
+
+function alignMelody(
+  target: readonly number[],
+  played: readonly number[],
+  opts: GradeMelodyOptions,
+): { grade: MelodyGrade; ops: AlignOp[] } {
   const agnostic = opts.octaveAgnostic ?? true;
   const n = target.length;
   const m = played.length;
@@ -473,12 +566,7 @@ export function gradeMelody(
     }
   }
 
-  interface Op {
-    verdict: NoteVerdict;
-    t: number;
-    p: number;
-  }
-  const ops: Op[] = [];
+  const ops: AlignOp[] = [];
   let i = n;
   let j = m;
   while (i > 0 || j > 0) {
@@ -498,7 +586,7 @@ export function gradeMelody(
   ops.reverse();
 
   if (agnostic) {
-    let last: Op | null = null;
+    let last: AlignOp | null = null;
     for (const op of ops) {
       if (op.verdict !== 'ok') continue;
       if (last !== null) {
@@ -515,10 +603,70 @@ export function gradeMelody(
   const extra = perNote.filter((v) => v === 'extra').length;
   const denom = n + extra;
   const firstErrorIndex = perNote.findIndex((v) => v !== 'ok');
-  return {
+  const grade: MelodyGrade = {
     correct: firstErrorIndex === -1,
     perNote,
     firstErrorIndex,
     accuracy: denom === 0 ? 1 : ok / denom,
+  };
+  return { grade, ops };
+}
+
+/** A played note with its onset time. */
+export interface TimedNote {
+  midi: number;
+  timeMs: number;
+}
+
+export type GradeMelodyRhythmOptions = GradeMelodyOptions & GradeRhythmOptions;
+
+export interface MelodyRhythmGrade {
+  /** Pitch grading, exactly as {@link gradeMelody}. */
+  pitch: MelodyGrade;
+  /**
+   * Timing per **target** note ({@link gradeRhythm}); notes whose pitch was not 'ok' are
+   * 'missing' and excluded from the tempo fit.
+   */
+  rhythm: RhythmGrade;
+  /** Pitch correct and every note on time. */
+  correct: boolean;
+  /** Notes right in both pitch and timing / (target count + extra notes); 1 when empty. */
+  accuracy: number;
+}
+
+/**
+ * Grades pitch and rhythm together. Played notes are sorted by time, pitches are aligned with
+ * {@link gradeMelody}, then the onsets of the notes whose pitch is 'ok' are compared with the
+ * target onsets (beats) by {@link gradeRhythm} (tempo estimated from the player).
+ * Throws when `target.onsets` is missing or its length differs from `target.midi`.
+ */
+export function gradeMelodyWithRhythm(
+  target: { midi: readonly number[]; onsets?: readonly number[] },
+  played: readonly TimedNote[],
+  opts: GradeMelodyRhythmOptions = {},
+): MelodyRhythmGrade {
+  const onsets = target.onsets;
+  if (onsets === undefined || onsets.length !== target.midi.length) {
+    throw new Error('gradeMelodyWithRhythm: target needs one onset per note');
+  }
+  const sorted = [...played].sort((a, b) => a.timeMs - b.timeMs);
+  const { grade, ops } = alignMelody(
+    target.midi,
+    sorted.map((n) => n.midi),
+    opts,
+  );
+  const times: (number | null)[] = target.midi.map(() => null);
+  for (const op of ops) {
+    if (op.verdict === 'ok') times[op.t] = sorted[op.p]?.timeMs ?? null;
+  }
+  const rhythm = gradeRhythm(onsets, times, opts);
+  const both = rhythm.perNote.filter((v) => v === 'ok').length;
+  const extra = grade.perNote.filter((v) => v === 'extra').length;
+  const denom = target.midi.length + extra;
+  return {
+    pitch: grade,
+    rhythm,
+    correct: grade.correct && rhythm.correct,
+    accuracy: denom === 0 ? 1 : both / denom,
   };
 }

@@ -12,6 +12,7 @@ import {
   type GeneratedMelody,
   type MelodyLevel,
 } from './melody';
+import { gradeMelodyWithRhythm } from './melody';
 import * as engine from './index';
 
 /** Mulberry32 seeded PRNG. */
@@ -48,7 +49,12 @@ function violations(level: MelodyLevel, mel: GeneratedMelody): string[] {
   const [lo, hi] = level.length;
   if (degrees.length < lo || degrees.length > hi) errs.push(`length ${degrees.length}`);
   if (midi.length !== degrees.length) errs.push('midi length');
-  if (level.minor === true && mel.key.mode !== 'minor') errs.push('not minor');
+  const harmonic = level.minor === 'harmonic';
+  if (level.minor !== undefined && level.minor !== false && mel.key.mode !== 'minor')
+    errs.push('not minor');
+  /** Harmonic minor's raised 7th is a skeleton note, not a chromatic passing tone. */
+  const isLeading = (t: DegreeToken): boolean => harmonic && t.degree === 7 && t.alter === 1;
+  const isPass = (t: DegreeToken): boolean => t.alter !== 0 && !isLeading(t);
   const tonicPc = pitchClass(mel.key.tonic);
   if (mod12(mel.tonicMidi) !== tonicPc) errs.push('tonic midi');
 
@@ -57,7 +63,12 @@ function violations(level: MelodyLevel, mel: GeneratedMelody): string[] {
     if (m < MELODY_RANGE[0] || m > MELODY_RANGE[1]) errs.push(`range ${m}`);
     const expected = mel.tonicMidi + 12 * t.octave + (semis[t.degree - 1] ?? 0) + t.alter;
     if (expected !== m) errs.push(`midi mismatch at ${i}`);
-    if (t.alter !== 0) {
+    if (harmonic && t.degree === 7) {
+      const nt = degrees[i + 1];
+      const resolves = nt !== undefined && tokenStep(nt) === tokenStep(t) + 1 && nt.alter === 0;
+      if (resolves !== (t.alter === 1)) errs.push(`leading tone rule at ${i}`);
+    }
+    if (isPass(t)) {
       if (!level.chromatic) errs.push('unexpected chromatic');
       const prev = midi[i - 1];
       const next = midi[i + 1];
@@ -66,13 +77,14 @@ function violations(level: MelodyLevel, mel: GeneratedMelody): string[] {
       if (prev === undefined || next === undefined || !pt || !nt) {
         errs.push('passing tone at edge');
       } else {
-        if (pt.alter !== 0 || nt.alter !== 0) errs.push('adjacent chromatic');
+        if (isPass(pt) || isPass(nt)) errs.push('adjacent chromatic');
         if (Math.abs(m - prev) !== 1 || Math.abs(next - m) !== 1) errs.push('not semitone pass');
         if (Math.sign(m - prev) !== Math.sign(next - m)) errs.push('pass changes direction');
       }
     }
   });
-  if (level.chromatic && !degrees.some((t) => t.alter !== 0)) errs.push('no chromatic note');
+  if (level.chromatic && !degrees.some(isPass)) errs.push('no chromatic note');
+  if (harmonic && !degrees.some(isLeading)) errs.push('no leading tone');
 
   const first = degrees[0];
   const last = degrees[degrees.length - 1];
@@ -80,7 +92,7 @@ function violations(level: MelodyLevel, mel: GeneratedMelody): string[] {
   if (!last || !anchorOk(last, level.endOn)) errs.push('end');
 
   const allowed = new Set(level.degrees.map(degreeToStep));
-  const skel = degrees.filter((t) => t.alter === 0).map(tokenStep);
+  const skel = degrees.filter((t) => !isPass(t)).map(tokenStep);
   for (const s of skel) if (!allowed.has(s)) errs.push(`degree step ${s} not allowed`);
   let steps = 0;
   let maxLeap = 0;
@@ -105,7 +117,7 @@ function violations(level: MelodyLevel, mel: GeneratedMelody): string[] {
 const KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'Am', 'Em'];
 
 describe('MELODY_LEVELS', () => {
-  it('has 8 levels m1..m8 with sane config', () => {
+  it('has levels m1..m8 plus m6h with sane config', () => {
     expect(MELODY_LEVELS.map((l) => l.id)).toEqual([
       'm1',
       'm2',
@@ -115,6 +127,7 @@ describe('MELODY_LEVELS', () => {
       'm6',
       'm7',
       'm8',
+      'm6h',
     ]);
     for (const l of MELODY_LEVELS) {
       expect(l.length[0]).toBeLessThanOrEqual(l.length[1]);
@@ -367,6 +380,124 @@ describe('gradeMelody', () => {
   it('is exported from the engine index', () => {
     expect(typeof engine.generateMelody).toBe('function');
     expect(typeof engine.gradeMelody).toBe('function');
-    expect(engine.MELODY_LEVELS).toHaveLength(8);
+    expect(engine.MELODY_LEVELS).toHaveLength(9);
+  });
+});
+
+describe('harmonic minor (m6h)', () => {
+  it('raises 7 only when it resolves up to the tonic', () => {
+    const rng = seeded(77);
+    let raisedSeen = 0;
+    for (let k = 0; k < 200; k++) {
+      const mel = generateMelody('m6h', KEYS[k % KEYS.length] ?? 'C', rng);
+      expect(mel.key.mode).toBe('minor');
+      mel.degrees.forEach((t, i) => {
+        if (t.alter === 1) {
+          raisedSeen++;
+          const next = mel.degrees[i + 1];
+          expect(t.degree).toBe(7);
+          expect(next?.degree).toBe(1);
+          expect(mod12((mel.midi[i + 1] ?? 0) - (mel.midi[i] ?? 0))).toBe(1);
+        }
+      });
+      expect(melodyToDegreeLabels(mel.degrees).some((l) => l.startsWith('♯7'))).toBe(true);
+    }
+    expect(raisedSeen).toBeGreaterThanOrEqual(200);
+  });
+
+  it("accepts minor: 'natural' as an alias of true and custom harmonic levels", () => {
+    const natural: MelodyLevel = { ...getMelodyLevel('m6'), minor: 'natural' };
+    const a = generateMelody(natural, 'D', seeded(4));
+    const b = generateMelody('m6', 'D', seeded(4));
+    expect(a).toEqual(b);
+    const off: MelodyLevel = { ...getMelodyLevel('m6'), minor: false };
+    expect(generateMelody(off, 'D', seeded(4)).key.mode).toBe('major');
+    // Chromatic + harmonic: passing tones never touch a raised 7th.
+    const both: MelodyLevel = { ...getMelodyLevel('m7'), minor: 'harmonic', id: 'm6h' };
+    const rng = seeded(8);
+    for (let k = 0; k < 100; k++) {
+      const mel = generateMelody(both, 'A', rng);
+      mel.degrees.forEach((t, i) => {
+        if (t.alter === 1 && t.degree === 7 && mel.degrees[i + 1]?.degree === 1) {
+          expect(mel.degrees[i - 1]?.alter ?? 0).toBe(0);
+        }
+      });
+    }
+    // No 7 → 1 possible in the pool: no requirement.
+    const noSeven: MelodyLevel = { ...getMelodyLevel('m1'), minor: 'harmonic' };
+    expect(generateMelody(noSeven, 'A', seeded(1)).degrees.every((t) => t.alter === 0)).toBe(true);
+  });
+});
+
+describe('generateMelody with rhythm', () => {
+  it('adds durations/onsets without changing pitches', () => {
+    for (const r of ['r1', 'r2', 'r3', 'r4', 'r5'] as const) {
+      for (const lvl of MELODY_LEVELS) {
+        const plain = generateMelody(lvl, 'G', seeded(11));
+        const mel = generateMelody(lvl, 'G', seeded(11), { rhythm: r });
+        expect(mel.midi).toEqual(plain.midi);
+        expect(mel.rhythm).toBe(r);
+        expect(mel.durations).toHaveLength(mel.midi.length);
+        expect(mel.onsets).toHaveLength(mel.midi.length);
+        expect((mel.durations ?? []).reduce((a, b) => a + b, 0)).toBeCloseTo(8, 9);
+        expect(mel.onsets?.[0]).toBe(0);
+      }
+    }
+    expect(generateMelody('m1', 'C', seeded(1)).durations).toBeUndefined();
+  });
+
+  it('honours a custom phrase length', () => {
+    const mel = generateMelody('m1', 'C', seeded(2), { rhythm: 'r1', beats: 4 });
+    expect((mel.durations ?? []).reduce((a, b) => a + b, 0)).toBeCloseTo(4, 9);
+  });
+});
+
+describe('gradeMelodyWithRhythm', () => {
+  const target = { midi: [60, 62, 64, 65, 67], onsets: [0, 1, 1.5, 2, 4] };
+  const at = (bpm: number, notes: number[], beats: number[]) =>
+    notes.map((midi, i) => ({ midi, timeMs: 500 + (beats[i] ?? 0) * (60000 / bpm) }));
+
+  it('accepts right notes in time (any tempo within range, any octave)', () => {
+    const g = gradeMelodyWithRhythm(target, at(90, target.midi, target.onsets), { tempoBpm: 100 });
+    expect(g.correct).toBe(true);
+    expect(g.accuracy).toBe(1);
+    const up = at(100, target.midi.map((m) => m + 12), target.onsets);
+    expect(gradeMelodyWithRhythm(target, up).correct).toBe(true);
+  });
+
+  it('sorts played notes by time', () => {
+    const played = at(100, target.midi, target.onsets).reverse();
+    expect(gradeMelodyWithRhythm(target, played).correct).toBe(true);
+  });
+
+  it('separates pitch and rhythm errors', () => {
+    const late = at(100, target.midi, [0, 1, 1.9, 2.4, 4.4]);
+    const g = gradeMelodyWithRhythm(target, late, { tempoBpm: 100 });
+    expect(g.pitch.correct).toBe(true);
+    expect(g.rhythm.correct).toBe(false);
+    expect(g.correct).toBe(false);
+    expect(g.accuracy).toBeLessThan(1);
+
+    const wrong = at(100, [60, 61, 64, 65, 67], target.onsets);
+    const w = gradeMelodyWithRhythm(target, wrong);
+    expect(w.pitch.perNote).toEqual(['ok', 'wrong', 'ok', 'ok', 'ok']);
+    expect(w.rhythm.perNote).toEqual(['ok', 'missing', 'ok', 'ok', 'ok']);
+    expect(w.accuracy).toBeCloseTo(4 / 5, 9);
+
+    const extra = at(100, [60, 62, 63, 64, 65, 67], [0, 1, 1.25, 1.5, 2, 4]);
+    const e = gradeMelodyWithRhythm(target, extra);
+    expect(e.pitch.perNote).toContain('extra');
+    expect(e.rhythm.correct).toBe(true);
+    expect(e.accuracy).toBeCloseTo(5 / 6, 9);
+  });
+
+  it('works with a generated melody and validates onsets', () => {
+    const mel = generateMelody('m3', 'F', seeded(5), { rhythm: 'r4' });
+    const played = mel.midi.map((midi, i) => ({ midi, timeMs: (mel.onsets?.[i] ?? 0) * 600 }));
+    expect(gradeMelodyWithRhythm(mel, played).correct).toBe(true);
+    expect(() => gradeMelodyWithRhythm({ midi: [60] }, [])).toThrow();
+    expect(() => gradeMelodyWithRhythm({ midi: [60], onsets: [0, 1] }, [])).toThrow();
+    expect(gradeMelodyWithRhythm({ midi: [], onsets: [] }, []).accuracy).toBe(1);
+    expect(typeof engine.gradeMelodyWithRhythm).toBe('function');
   });
 });

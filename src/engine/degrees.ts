@@ -282,13 +282,40 @@ export function toRoman(chord: string, key: Key | string): string {
 }
 
 /**
+ * Which minor scale counts as "diatonic" in {@link scaleDegreeOf}:
+ * - 'natural'  — natural minor only (default);
+ * - 'harmonic' — natural minor plus the raised 7th (leading tone, ♯7);
+ * - 'melodic'  — natural minor plus raised 6th and 7th (♯6, ♯7), i.e. both melodic forms.
+ */
+export type MinorScale = 'natural' | 'harmonic' | 'melodic';
+
+export interface ScaleDegreeOptions {
+  /** Ignored for major keys. Default 'natural'. */
+  minorScale?: MinorScale;
+}
+
+/**
  * Scale degree of a MIDI note in a key: in C, 67 → { degree: 5, alter: 0, label: '5' },
  * 63 → { degree: 3, alter: -1, label: 'b3' }. Returns null for non-integer input.
+ *
+ * Minor keys are numbered from the minor tonic against the natural minor scale (in A minor:
+ * C = '3', F = '6', G = '7', F♯ = '#6', G♯ = '#7', C♯ = '#3'). `opts.minorScale` decides whether
+ * ♯6 / ♯7 count as diatonic ('harmonic': ♯7; 'melodic': ♯6 and ♯7); labels are unchanged.
  */
-export function scaleDegreeOf(midi: number, key: Key | string): ScaleDegree | null {
+export function scaleDegreeOf(
+  midi: number,
+  key: Key | string,
+  opts: ScaleDegreeOptions = {},
+): ScaleDegree | null {
   if (!Number.isInteger(midi)) return null;
-  const r = locate(midi, parseKey(key));
-  return { degree: r.degree, alter: r.alter, diatonic: r.alter === 0, label: refLabel(r) };
+  const k = parseKey(key);
+  const r = locate(midi, k);
+  const scale = opts.minorScale ?? 'natural';
+  const raised =
+    k.mode === 'minor' &&
+    r.alter === 1 &&
+    ((r.degree === 7 && scale !== 'natural') || (r.degree === 6 && scale === 'melodic'));
+  return { degree: r.degree, alter: r.alter, diatonic: r.alter === 0 || raised, label: refLabel(r) };
 }
 
 /** The 12 major keys with conventional spelling (flats preferred). */
@@ -319,4 +346,194 @@ export function randomKey(
   }
   const idx = Math.min(choices.length - 1, Math.max(0, Math.floor(rng() * choices.length)));
   return choices[idx] ?? keys[0] ?? { tonic: 'C', mode: 'major' };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Minor-key Roman numerals (T-120)
+// ---------------------------------------------------------------------------------------------
+
+/** Result of {@link parseMinorRoman}. Degrees are relative to the key's natural minor scale. */
+export interface MinorRomanChord {
+  degree: DegreeNumber;
+  /**
+   * Alteration of the root relative to the natural minor scale (0 for '♭III', '♭VI', '♭VII',
+   * which are written with the parallel-major convention but are natural-minor degrees).
+   * For an applied chord on a major target ('V/VI') it is relative to that major scale.
+   */
+  alter: Alteration;
+  quality: ChordQuality;
+  /** Bass as a degree of the key (natural minor, same accidental rules), or null. */
+  bass: DegreeRef | null;
+  /** Applied (secondary) chord target, e.g. 'V7/iv' → `{ degree: 4, alter: 0, mode: 'minor' }`. */
+  of: (DegreeRef & { mode: KeyMode }) | null;
+}
+
+const MINOR_ROMAN = /^([b#]?)(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)([^/]*)(?:\/(.+))?$/;
+const NUMERAL_ONLY = /^([b#]?)(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)$/;
+const BASS_DEGREE = /^([b#]?)([1-7])$/;
+
+/** Suffixes on a lower-case numeral (the chord has a minor third). */
+const MINOR_LOWER_SUFFIX: Readonly<Record<string, ChordQuality>> = {
+  ...ROMAN_LOWER_SUFFIX,
+  maj7: 'mMaj7',
+  '11': 'm11',
+};
+/** Qualities without a third that either case may carry ('isus4' = 'Isus4'). */
+const NO_THIRD: readonly ChordQuality[] = ['sus2', 'sus4', '7sus4', '9sus4', '5', '11'];
+
+function lowerQuality(suffix: string): ChordQuality | undefined {
+  const q = MINOR_LOWER_SUFFIX[suffix] ?? QUALITY_ALIASES[suffix];
+  if (q === undefined) return undefined;
+  return MINOR_FAMILY.includes(q) || NO_THIRD.includes(q) ? q : undefined;
+}
+
+function upperQuality(suffix: string): ChordQuality | undefined {
+  const q = ROMAN_UPPER_SUFFIX[suffix] ?? QUALITY_ALIASES[suffix];
+  if (q === undefined) return undefined;
+  return MINOR_FAMILY.includes(q) ? undefined : q;
+}
+
+function numeralDegree(n: string): DegreeNumber {
+  return (ROMANS.indexOf(n.toUpperCase() as (typeof ROMANS)[number]) + 1) as DegreeNumber;
+}
+
+/** ♭ on 3/6/7 is the parallel-major spelling of the natural-minor degree → no alteration. */
+function minorAlter(acc: string | undefined, degree: DegreeNumber): Alteration {
+  const a = alterOf(acc);
+  return a === -1 && (degree === 3 || degree === 6 || degree === 7) ? 0 : a;
+}
+
+/**
+ * Parses a Roman-numeral token written for a MINOR key.
+ *
+ * Syntax: `[accidental] numeral [suffix] [/bass | /applied]`
+ * - numeral: case gives the third — upper case = major (III, VI, VII, V), lower case = minor
+ *   (i, iv, v); 'ii°' / 'viiø7' / 'vii°7' for diminished family.
+ * - accidental (♭ ♯ or ASCII b #): relative to the **natural minor** scale of the key.
+ *   ♭III, ♭VI, ♭VII are accepted as the usual parallel-major spelling and mean the same as
+ *   III, VI, VII. ♯ raises: '♯vii°' = leading-tone diminished (G♯dim in A minor), '♯vi°' = F♯dim.
+ *   ♭ on 1/2/4/5 lowers: '♭II' = Neapolitan (B♭ in A minor).
+ * - suffix: as for major-key numerals — '7', 'maj7', '6', '9', 'add9', 'sus4', 'sus2', '7sus4',
+ *   '+', '°', '°7', 'ø7'… Upper case: '7' = dominant 7th; lower case: '7' = m7, 'maj7' = m(maj7).
+ * - `/bass`: an arabic degree **of the key** with the same accidental rules: '/7' and '/♭7' =
+ *   natural 7th (G in A minor), '/♯7' = leading tone (G♯), '/♯6' = F♯, '/3' = C, '/5' = E.
+ * - `/applied`: a numeral = secondary chord built in that degree's key ('V7/iv' → A7 in A minor,
+ *   'V/VI' → C, 'V7/III' → G7). Lower case target = minor key, upper case = major key.
+ *   'I7' (major tonic with 7th) is accepted too and gives the same A7.
+ *
+ * | Token        | A minor | E minor | F♯ minor | Meaning                         |
+ * |--------------|---------|---------|----------|---------------------------------|
+ * | i            | Am      | Em      | F♯m      | tonic                           |
+ * | ii°          | Bdim    | F♯dim   | G♯dim    | supertonic diminished           |
+ * | III / ♭III   | C       | G       | A        | relative major                  |
+ * | iv / iv7     | Dm/Dm7  | Am/Am7  | Bm/Bm7   | subdominant                     |
+ * | v            | Em      | Bm      | C♯m      | natural-minor dominant          |
+ * | V / V7       | E / E7  | B / B7  | C♯ / C♯7 | harmonic-minor dominant         |
+ * | VI / ♭VI     | F       | C       | D        | submediant                      |
+ * | VII / ♭VII   | G       | D       | E        | subtonic                        |
+ * | ♯vii°7       | G♯dim7  | D♯dim7  | E♯dim7   | leading-tone diminished 7th     |
+ * | i/♯7         | Am/G♯   | Em/D♯   | F♯m/E♯   | bass on the leading tone        |
+ * | i/7, i/♭7    | Am/G    | Em/D    | F♯m/E    | bass on the subtonic            |
+ * | IV/♯6        | D/F♯    | A/C♯    | B/D♯     | Dorian IV, bass on raised 6th   |
+ * | I7, V7/iv    | A7      | E7      | F♯7      | secondary dominant of iv        |
+ * | ♭II          | B♭      | F       | G        | Neapolitan                      |
+ *
+ * Returns null when the token is not recognised.
+ */
+export function parseMinorRoman(token: string): MinorRomanChord | null {
+  const t = normalizeAccidentals(token.trim());
+  const r = MINOR_ROMAN.exec(t);
+  if (!r || r[2] === undefined) return null;
+  const numeral = r[2];
+  const suffix = r[3] ?? '';
+  const quality = numeral === numeral.toUpperCase() ? upperQuality(suffix) : lowerQuality(suffix);
+  if (quality === undefined) return null;
+  const degree = numeralDegree(numeral);
+  let bass: DegreeRef | null = null;
+  let of: MinorRomanChord['of'] = null;
+  const slash = r[4];
+  if (slash !== undefined) {
+    const b = BASS_DEGREE.exec(slash);
+    const app = NUMERAL_ONLY.exec(slash);
+    if (b) {
+      const d = Number(b[2]) as DegreeNumber;
+      bass = { degree: d, alter: minorAlter(b[1], d) };
+    } else if (app && app[2] !== undefined) {
+      const d = numeralDegree(app[2]);
+      of = {
+        degree: d,
+        alter: minorAlter(app[1], d),
+        mode: app[2] === app[2].toUpperCase() ? 'major' : 'minor',
+      };
+    } else return null;
+  }
+  const alter = of && of.mode === 'major' ? alterOf(r[1]) : minorAlter(r[1], degree);
+  return { degree, alter, quality, bass, of };
+}
+
+/** The key as a minor key (a major key is replaced by its parallel minor: 'C' → C minor). */
+function asMinor(key: Key | string): Key {
+  return { tonic: parseKey(key).tonic, mode: 'minor' };
+}
+
+/**
+ * Chord symbol for one minor-key Roman token (see {@link parseMinorRoman}).
+ * Spelling follows the key ('V7' in F♯ minor → 'C#7', 'i/♯7' → 'F#m/E#').
+ * A major key is treated as its parallel minor. Throws on invalid tokens.
+ */
+export function minorRomanToChord(token: string, key: Key | string): string {
+  const k = asMinor(key);
+  const p = parseMinorRoman(token);
+  if (!p) throw new Error(`Invalid minor-key numeral: "${token}"`);
+  const home: Key = p.of ? { tonic: degreeNote(k, p.of.degree, p.of.alter), mode: p.of.mode } : k;
+  const root = degreeNote(home, p.degree, p.alter);
+  let bass: string | null = null;
+  if (p.bass) {
+    bass = degreeNote(k, p.bass.degree, p.bass.alter);
+    if (pitchClass(bass) === pitchClass(root)) bass = null;
+  }
+  return buildSymbol(root, p.quality, bass);
+}
+
+/**
+ * Realises minor-key Roman tokens in a minor key (ASCII accidentals in the output; use
+ * prettyChord for display). In A minor:
+ * - ['i','VI','III','VII'] → ['Am','F','C','G']
+ * - ['i','VII','VI','V7'] (Andalusian) → ['Am','G','F','E7']
+ * - ['i','i/♯7','i/7','IV/♯6','VI','V7'] (descending bass) → ['Am','Am/G#','Am/G','D/F#','F','E7']
+ * - ['I7','iv'] or ['V7/iv','iv'] → ['A7','Dm']
+ */
+export function minorProgressionInKey(tokens: readonly string[], key: Key | string): string[] {
+  return tokens.map((t) => minorRomanToChord(t, key));
+}
+
+function prettyAcc(a: Alteration): string {
+  return a === -1 ? '♭' : a === 1 ? '♯' : '';
+}
+
+/**
+ * Minor-key Roman numeral of a chord — inverse of {@link minorRomanToChord} (by pitch class).
+ * Degrees are measured against the natural minor scale; output uses ♭/♯ glyphs. In A minor:
+ * 'Am' → 'i', 'C' → 'III', 'G' → 'VII', 'E7' → 'V7', 'Em' → 'v', 'Bdim' → 'ii°',
+ * 'G#dim7' → '♯vii°7', 'Am/G#' → 'i/♯7', 'D/F#' → 'IV/♯6', 'A7' → 'I7', 'Bb' → '♭II'.
+ * A major key is treated as its parallel minor. Throws on unknown chords.
+ */
+export function toMinorRoman(chord: string, key: Key | string): string {
+  const k = asMinor(key);
+  const p = mustParseChord(chord);
+  const r = locate(pitchClass(p.root), k);
+  const base = ROMANS[r.degree - 1] ?? 'I';
+  const numeral = MINOR_FAMILY.includes(p.quality) ? base.toLowerCase() : base;
+  const suffix = ROMAN_SUFFIX[p.quality] ?? p.quality;
+  let bass = '';
+  if (p.bass) {
+    const b = locate(pitchClass(p.bass), k);
+    bass = `/${prettyAcc(b.alter)}${b.degree}`;
+  }
+  return `${prettyAcc(r.alter)}${numeral}${suffix}${bass}`;
+}
+
+/** Minor cadence i–iv–V7–i (harmonic minor: V7 carries the raised leading tone). Am → Am Dm E7 Am. */
+export function minorCadence(key: Key | string): string[] {
+  return minorProgressionInKey(['i', 'iv', 'V7', 'i'], key);
 }

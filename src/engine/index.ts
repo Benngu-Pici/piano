@@ -57,14 +57,27 @@ export {
   degreeNote,
   degreeToChord,
   DIATONIC_TRIADS,
+  minorCadence,
+  minorProgressionInKey,
+  minorRomanToChord,
   parseDegree,
+  parseMinorRoman,
   progressionInKey,
   randomKey,
   scaleDegreeOf,
   toDegree,
+  toMinorRoman,
   toRoman,
 } from './degrees';
-export type { DegreeOptions, DegreeRef, ParsedDegree, RandomKeyOptions } from './degrees';
+export type {
+  DegreeOptions,
+  DegreeRef,
+  MinorRomanChord,
+  MinorScale,
+  ParsedDegree,
+  RandomKeyOptions,
+  ScaleDegreeOptions,
+} from './degrees';
 export { transpose, transposeChord, transposeKey, transposeNote } from './transpose';
 export type { TransposeOptions } from './transpose';
 export {
@@ -93,6 +106,7 @@ export {
   generateMelody,
   getMelodyLevel,
   gradeMelody,
+  gradeMelodyWithRhythm,
   MELODY_LEVELS,
   MELODY_RANGE,
   melodyToDegreeLabels,
@@ -100,10 +114,48 @@ export {
 export type {
   DegreeToken,
   GeneratedMelody,
+  GenerateMelodyOptions,
   GradeMelodyOptions,
+  GradeMelodyRhythmOptions,
   MelodyAnchor,
   MelodyGrade,
   MelodyLevel,
   MelodyLevelId,
+  MelodyRhythmGrade,
   NoteVerdict,
+  TimedNote,
 } from './melody';
+export {
+  BEATS_PER_BAR,
+  durationsToOnsets,
+  generateRhythm,
+  getRhythmLevel,
+  gradeRhythm,
+  PHRASE_BEATS,
+  RHYTHM_LEVELS,
+} from './rhythm';
+export type {
+  GenerateRhythmOptions,
+  GradeRhythmOptions,
+  RhythmGrade,
+  RhythmLevel,
+  RhythmLevelId,
+  RhythmVerdict,
+} from './rhythm';
+export {
+  commonTones,
+  EXTRA_NOTE_PENALTY,
+  gradeVoiceLeading,
+  heldNotes,
+  optimalNextVoicing,
+  RIGHT_HAND_RANGE,
+  rightHandPitchClasses,
+  splitHands,
+  voiceLeadingCost,
+} from './voiceLeading';
+export type {
+  HandSplit,
+  SplitHandsOptions,
+  VoiceLeadingGrade,
+  VoiceLeadingVerdict,
+} from './voiceLeading';
