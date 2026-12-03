@@ -27,26 +27,6 @@ import { useMidiInput } from './useMidiInput';
 const D = strings.device;
 const C = strings.common;
 
-/**
- * TODO(strings): các key chưa có trong `strings.device.*` / `strings.common.*` — tạm để đây,
- * xóa khi content-curator thêm vào strings.vi.ts (tên key đề xuất giữ nguyên).
- */
-const TODO_STRINGS = {
-  statusIdle: 'Chưa kết nối',
-  error: 'Lỗi: {error}',
-  soundingNotes: 'Nốt đang kêu (tính pedal): {notes}',
-  latencyAvg: 'trung bình gần đây: {ms} ms',
-  playThrough: 'Phát tiếng khi bấm',
-  enableAudio: 'Bật âm thanh',
-  volume: 'Âm lượng',
-  testChord: 'Phát hợp âm C',
-  cadenceMajor: 'Cadence C trưởng',
-  cadenceMinor: 'Cadence A thứ',
-  metronomeOn: 'Bật metronome {bpm} BPM',
-  metronomeOff: 'Tắt metronome',
-  beat: 'Phách: {beat}',
-} as const;
-
 const METRO_BPM = 80;
 const EMPTY = '—';
 
@@ -57,7 +37,7 @@ function midiStatusText(
 ): string {
   switch (status) {
     case 'idle':
-      return TODO_STRINGS.statusIdle;
+      return D.statusIdle;
     case 'requesting':
       return D.statusRequesting;
     case 'denied':
@@ -171,7 +151,7 @@ export function DeviceCheckRaw() {
       <p>
         {D.status}: {midiStatusText(midi.status, midi.inputs, midi.selectedId)}
       </p>
-      {midi.error && <p>{t(TODO_STRINGS.error, { error: midi.error })}</p>}
+      {midi.error && <p>{t(D.error, { error: midi.error })}</p>}
       {(midi.status === 'idle' || midi.status === 'denied') && (
         <button type="button" onClick={() => void midi.init()}>
           {D.requestAccess}
@@ -201,7 +181,7 @@ export function DeviceCheckRaw() {
       <p>
         {t(D.notesHeld, { notes: held })}
         <br />
-        {t(TODO_STRINGS.soundingNotes, { notes: sounding })}
+        {t(D.soundingNotes, { notes: sounding })}
         <br />
         {t(D.sustainPedal, { state: midi.sustain ? D.pedalDown : D.pedalUp })}
       </p>
@@ -210,7 +190,7 @@ export function DeviceCheckRaw() {
           ms: midi.lastLatencyMs === null ? EMPTY : midi.lastLatencyMs.toFixed(1),
         })}{' '}
         (
-        {t(TODO_STRINGS.latencyAvg, {
+        {t(D.latencyAvg, {
           ms: avgLatency === null ? EMPTY : avgLatency.toFixed(1),
         })}
         )
@@ -227,18 +207,18 @@ export function DeviceCheckRaw() {
           checked={playThrough}
           onChange={(e) => setPlayThrough(e.target.checked)}
         />{' '}
-        {TODO_STRINGS.playThrough}
+        {D.playThrough}
       </label>
 
       <h3>{D.audioSection}</h3>
       <p>{AUDIO_TEXT[audioStatus]}</p>
       {audioStatus === 'idle' && (
         <button type="button" onClick={() => void ensureAudio()}>
-          {TODO_STRINGS.enableAudio}
+          {D.enableAudio}
         </button>
       )}
       <label>
-        {TODO_STRINGS.volume}:{' '}
+        {D.volume}:{' '}
         <input
           type="range"
           min={0}
@@ -261,18 +241,18 @@ export function DeviceCheckRaw() {
           type="button"
           onClick={() => void ensureAudio().then(() => playChord([48, 60, 64, 67]))}
         >
-          {TODO_STRINGS.testChord}
+          {D.testChord}
         </button>{' '}
         <button type="button" onClick={() => playCadence(0)}>
-          {TODO_STRINGS.cadenceMajor}
+          {D.cadenceMajor}
         </button>{' '}
         <button type="button" onClick={() => playCadence(9, 'minor')}>
-          {TODO_STRINGS.cadenceMinor}
+          {D.cadenceMinor}
         </button>{' '}
         <button type="button" onClick={() => void toggleMetro()}>
-          {metroOn ? TODO_STRINGS.metronomeOff : t(TODO_STRINGS.metronomeOn, { bpm: METRO_BPM })}
+          {metroOn ? D.metronomeOff : t(D.metronomeOn, { bpm: METRO_BPM })}
         </button>{' '}
-        {metroOn && <span>{t(TODO_STRINGS.beat, { beat })}</span>}{' '}
+        {metroOn && <span>{t(D.beat, { beat })}</span>}{' '}
         <button type="button" onClick={stopAll}>
           {C.stop}
         </button>
