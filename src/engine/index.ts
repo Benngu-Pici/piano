@@ -46,6 +46,7 @@ export {
   matchesTarget,
   parseChordSymbol,
   prettyChord,
+  EXTENDED_QUALITIES,
   QUALITIES,
   QUALITY_ALIASES,
   splitChordSymbol,

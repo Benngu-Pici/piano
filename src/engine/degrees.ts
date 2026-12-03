@@ -231,7 +231,8 @@ export function toDegree(chord: string, key: Key | string): string {
   const p = mustParseChord(chord);
   const r = locate(pitchClass(p.root), k);
   const diatonic = r.alter === 0 ? DIATONIC_TRIADS[k.mode][r.degree - 1] : '';
-  let suffix: string = p.quality;
+  // '6/9' would read as a slash degree; '69' is an accepted alias.
+  let suffix: string = p.quality === '6/9' ? '69' : p.quality;
   if (p.quality === '' && diatonic !== '') suffix = 'M';
   const bass = p.bass ? `/${refLabel(locate(pitchClass(p.bass), k))}` : '';
   return `${refLabel(r)}${suffix}${bass}`;
@@ -246,6 +247,8 @@ const MINOR_FAMILY: readonly ChordQuality[] = [
   'dim7',
   'madd9',
   'm9',
+  'mMaj7',
+  'm11',
 ];
 const ROMAN_SUFFIX: Readonly<Partial<Record<ChordQuality, string>>> = {
   m: '',
@@ -257,6 +260,9 @@ const ROMAN_SUFFIX: Readonly<Partial<Record<ChordQuality, string>>> = {
   dim7: '°7',
   madd9: 'add9',
   m9: '9',
+  mMaj7: 'maj7',
+  m11: '11',
+  '6/9': '69',
 };
 
 /**

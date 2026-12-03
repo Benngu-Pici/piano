@@ -52,9 +52,46 @@ export const QUALITIES: Readonly<Record<ChordQuality, QualityDef>> = {
   '9': def(['1P', '3M', '5P', '7m', '9M'], 2, 4),
   maj9: def(['1P', '3M', '5P', '7M', '9M'], 2, 4),
   m9: def(['1P', '3m', '5P', '7m', '9M'], 2, 4),
+  // Extended qualities (EXTENDED_QUALITIES): understood in symbols, not identified from notes.
+  '5': def(['1P', '5P'], 9),
+  '6/9': def(['1P', '3M', '5P', '6M', '9M'], 9, 4),
+  '7b9': def(['1P', '3M', '5P', '7m', '9m'], 9, 4),
+  '7#9': def(['1P', '3M', '5P', '7m', '9A'], 9, 4),
+  '7b5': def(['1P', '3M', '5d', '7m'], 9),
+  '7#5': def(['1P', '3M', '5A', '7m'], 9),
+  '11': def(['1P', '5P', '7m', '9M', '11P'], 9, 1),
+  '13': def(['1P', '3M', '5P', '7m', '9M', '13M'], 9, 4),
+  add11: def(['1P', '3M', '5P', '11P'], 9, 3),
+  mMaj7: def(['1P', '3m', '5P', '7M'], 9),
+  'maj7#11': def(['1P', '3M', '5P', '7M', '11A'], 9, 4),
+  m11: def(['1P', '3m', '5P', '7m', '9M', '11P'], 9, 4),
+  '9sus4': def(['1P', '4P', '5P', '7m', '9M'], 9, 4),
 };
 
-const QUALITY_LIST = Object.keys(QUALITIES) as ChordQuality[];
+/**
+ * Qualities accepted in chord symbols (ChordPro, chordToMidi, voicing, transpose) but never
+ * returned by identifyChord, so Chord Drill grading keeps its conservative vocabulary.
+ */
+export const EXTENDED_QUALITIES: readonly ChordQuality[] = [
+  '5',
+  '6/9',
+  '7b9',
+  '7#9',
+  '7b5',
+  '7#5',
+  '11',
+  '13',
+  'add11',
+  'mMaj7',
+  'maj7#11',
+  'm11',
+  '9sus4',
+];
+
+/** Qualities identifyChord may output. */
+const QUALITY_LIST = (Object.keys(QUALITIES) as ChordQuality[]).filter(
+  (q) => !EXTENDED_QUALITIES.includes(q),
+);
 
 /** 7th / 9th chords whose perfect 5th may be omitted. */
 const OMIT5_QUALITIES: readonly ChordQuality[] = ['7', 'maj7', 'm7', '9', 'maj9', 'm9'];
@@ -111,9 +148,59 @@ export const QUALITY_ALIASES: Readonly<Record<string, ChordQuality>> = {
   m9: 'm9',
   min9: 'm9',
   '-9': 'm9',
+  // Extended qualities.
+  '5': '5',
+  '2': 'sus2',
+  '6/9': '6/9',
+  '69': '6/9',
+  '6add9': '6/9',
+  '7b9': '7b9',
+  '7-9': '7b9',
+  '7#9': '7#9',
+  '7+9': '7#9',
+  '7b5': '7b5',
+  '7-5': '7b5',
+  '7#5': '7#5',
+  '7+5': '7#5',
+  '7+': '7#5',
+  '+7': '7#5',
+  aug7: '7#5',
+  '7aug': '7#5',
+  '11': '11',
+  '13': '13',
+  add11: 'add11',
+  add4: 'add11',
+  mMaj7: 'mMaj7',
+  mmaj7: 'mMaj7',
+  mM7: 'mMaj7',
+  minMaj7: 'mMaj7',
+  'm/maj7': 'mMaj7',
+  '-maj7': 'mMaj7',
+  mΔ7: 'mMaj7',
+  'maj7#11': 'maj7#11',
+  'M7#11': 'maj7#11',
+  'Δ7#11': 'maj7#11',
+  'Δ#11': 'maj7#11',
+  m11: 'm11',
+  min11: 'm11',
+  '-11': 'm11',
+  '9sus4': '9sus4',
+  '9sus': '9sus4',
 };
 
-const LOOSE_CHORD = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/;
+/**
+ * Resolves a quality suffix: exact alias first, then with parentheses / commas / spaces removed
+ * ('7(b9)' → '7b9', 'm(maj7)' → 'mmaj7', 'maj7(#11)' → 'maj7#11').
+ */
+function lookupQuality(suffix: string): ChordQuality | undefined {
+  const exact = QUALITY_ALIASES[suffix];
+  if (exact !== undefined) return exact;
+  const bare = suffix.replace(/[(),\s]/g, '');
+  return bare === suffix ? undefined : QUALITY_ALIASES[bare];
+}
+
+/** Root, suffix (may contain '/9' as in C6/9) and optional slash bass. */
+const LOOSE_CHORD = /^([A-G][#b]?)((?:[^/]|\/(?=9))*)(?:\/([A-G][#b]?))?$/;
 
 /** Splits any chord-like symbol into root / suffix / bass without validating the suffix. */
 export function splitChordSymbol(
@@ -128,7 +215,7 @@ export function splitChordSymbol(
 export function parseChordSymbol(symbol: string): ParsedChord | null {
   const parts = splitChordSymbol(symbol);
   if (!parts) return null;
-  const quality = QUALITY_ALIASES[parts.suffix];
+  const quality = lookupQuality(parts.suffix);
   if (quality === undefined) return null;
   const bass =
     parts.bass !== null && pitchClass(parts.bass) !== pitchClass(parts.root) ? parts.bass : null;

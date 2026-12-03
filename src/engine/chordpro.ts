@@ -224,8 +224,19 @@ export function songChords(parsed: ParsedSong): string[] {
   return [...new Set(chordOccurrences(parsed))];
 }
 
-const MINORISH: readonly ChordQuality[] = ['m', 'm6', 'm7', 'madd9', 'm9'];
-const MAJORISH: readonly ChordQuality[] = ['', '6', '7', 'maj7', 'add9', '9', 'maj9'];
+const MINORISH: readonly ChordQuality[] = ['m', 'm6', 'm7', 'madd9', 'm9', 'mMaj7', 'm11'];
+const MAJORISH: readonly ChordQuality[] = [
+  '',
+  '6',
+  '7',
+  'maj7',
+  'add9',
+  '9',
+  'maj9',
+  '6/9',
+  'add11',
+  'maj7#11',
+];
 
 /**
  * Best-guess key of a chord sequence (pass every occurrence in order for best results).
@@ -271,7 +282,7 @@ export function songKey(parsed: ParsedSong): Key {
 }
 
 function prettyLabel(label: string): string {
-  return label.replace(/b(?=[1-7IV])/g, '♭').replace(/#(?=[1-7IV])/g, '♯');
+  return label.replace(/b(?=[1-9IV])/g, '♭').replace(/#(?=[1-9IV])/g, '♯');
 }
 
 /**

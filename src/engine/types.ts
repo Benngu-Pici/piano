@@ -30,7 +30,21 @@ export type ChordQuality =
   | 'madd9'
   | '9'
   | 'maj9'
-  | 'm9';
+  | 'm9'
+  // Extended qualities: parsed, voiced and transposed, but never output by identifyChord.
+  | '5'
+  | '6/9'
+  | '7b9'
+  | '7#9'
+  | '7b5'
+  | '7#5'
+  | '11'
+  | '13'
+  | 'add11'
+  | 'mMaj7'
+  | 'maj7#11'
+  | 'm11'
+  | '9sus4';
 
 /** 0 = root position, 1..3 = inversion, 'slash' = bass is not a positional chord tone. */
 export type Inversion = 0 | 1 | 2 | 3 | 'slash';

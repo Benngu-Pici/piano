@@ -30,7 +30,7 @@ export interface TransposeOptions {
 
 const CHORD_TOKEN = /\[([^\]]+)\]/g;
 const KEY_DIRECTIVE = /\{\s*(key|k)\s*:\s*([^}]*?)\s*\}/i;
-const CHORD_SUFFIX = /^[A-Za-z0-9#b+°øΔ()-]*$/;
+const CHORD_SUFFIX = /^[A-Za-z0-9#b+°øΔ(),/-]*$/;
 
 function isChordToken(text: string): boolean {
   const parts = splitChordSymbol(text);
