@@ -313,6 +313,16 @@ export const strings = {
     weakest: 'Cần tập thêm: {chords}',
     releaseKeys: 'Nhả hết phím để sang câu tiếp',
     noSelection: 'Chọn ít nhất một tone, một loại hợp âm và một thế đảo',
+    /** Lý do sai 'wrong-notes'. */
+    wrongNotes: 'Sai nốt — thiếu {missing}, thừa {extra}',
+    /** Lý do sai 'timeout'. */
+    timeout: 'Hết giờ',
+    /** Lý do 'skipped'. */
+    skipped: 'Đã bỏ qua',
+    timeLimit: 'Giới hạn thời gian mỗi câu',
+    noLimit: 'Không giới hạn',
+    /** Số câu không giới hạn (count = undefined). */
+    endless: 'Không giới hạn',
   },
 
   ear: {
@@ -337,6 +347,14 @@ export const strings = {
     answerDegree: 'Đáp án: bậc {degree} ({name})',
     hintText: 'Hát từ chủ âm lên: đếm xem mấy bậc',
     degreeButton: '{n}',
+    keysPool: 'Các tone được hỏi',
+    autoNext: 'Tự sang câu tiếp khi trả lời đúng',
+    range: 'Âm vực: {low}–{high}',
+    skipped: 'Đã bỏ qua',
+    /** Đáp án là nốt MIDI ngoài gam, vd. 'b3'. */
+    outOfScale: 'Nốt ngoài gam ({label})',
+    endless: 'Không giới hạn',
+    noSelection: 'Chọn ít nhất một tone và một bậc',
   },
 
   quiz: {
