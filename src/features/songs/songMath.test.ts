@@ -115,13 +115,21 @@ describe('label modes', () => {
     ]);
   });
 
-  it('summarises root degrees', () => {
+  it('finds root degrees', () => {
     expect(rootDegree('Am', 'C')).toBe('6');
     expect(rootDegree('Bb', 'C')).toBe('♭7');
     expect(rootDegree('N.C.', 'C')).toBeNull();
-    expect(degreeSummary(['C', 'G', 'Am', 'F'], 'C')).toBe('1–5–6–4');
+  });
+
+  it('summarises distinct degree labels, keeping quality and dropping slash bass', () => {
+    expect(degreeSummary(['C', 'G', 'Am', 'F'], 'C')).toBe('1–5–6m–4');
+    // F and Fm stay distinct; E7 keeps its quality; G/B collapses into G
+    expect(degreeSummary(['C', 'F', 'Fm', 'E7', 'G/B', 'G', 'N.C.'], 'C')).toBe('1–4–4m–37–5');
     expect(degreeSummary(renderSong(SONG, 'C', 5).chordSymbols, targetKeyOf('C', 5))).toBe(
-      '1–5–6–4–♭7',
+      '1–5–6m–4–♭7–4m',
+    );
+    expect(degreeSummary(['Am', 'Dm', 'E7'], 'Am')).toBe(
+      ['Am', 'Dm', 'E7'].map((c) => chordLabel(c, 'degree', 'Am')).join('–'),
     );
     expect(degreeSummary([], 'C')).toBe('');
   });

@@ -23,7 +23,7 @@ describe('useSongView', () => {
     const { result, unmount } = await ready(SAMPLE);
     expect(result.current.song).toMatchObject({ id: SAMPLE, isSample: true, tempo: 72 });
     expect(result.current.currentKeyDisplay).toBe('C');
-    expect(result.current.degreeSummary).toBe('1–5–6–4–3');
+    expect(result.current.degreeSummary).toBe('1–5–6m–4–3m–4m');
     expect(result.current.chords.map((c) => c.label).slice(0, 4)).toEqual(['C', 'G', 'Am', 'F']);
 
     act(() => result.current.transposeUp());
@@ -36,7 +36,7 @@ describe('useSongView', () => {
       'Bbm',
       'Gb',
     ]);
-    expect(result.current.degreeSummary).toBe('1–5–6–4–3');
+    expect(result.current.degreeSummary).toBe('1–5–6m–4–3m–4m');
 
     // the lines fed to ChordProView are transposed too
     const props: ChordProViewProps = {

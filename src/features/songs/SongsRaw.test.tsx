@@ -46,7 +46,7 @@ describe('SongsRaw', () => {
     expect(screen.getByTestId('song-chords').textContent).toBe('A F♯m D E');
     keyDown({ key: 'd', code: 'KeyD' });
     expect(screen.getByTestId('song-chords').textContent).toBe('1 6m 4 5');
-    expect(screen.getByTestId('song-degrees').textContent).toBe('1–6–4–5');
+    expect(screen.getByTestId('song-degrees').textContent).toBe('1–6m–4–5');
     keyDown({ key: '-', code: 'Minus' });
     expect(screen.getByTestId('song-offset').textContent?.trim()).toBe('+1');
     await waitFor(async () =>

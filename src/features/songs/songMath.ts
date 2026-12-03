@@ -101,14 +101,18 @@ export function rootDegree(symbol: string, key: Key | string): string | null {
 }
 
 /**
- * Root degrees of the song's unique chords in first-appearance order, deduplicated, joined
- * with '–' — e.g. C G Am F → '1–5–6–4'. Empty string when the song has no chord.
+ * Distinct degree labels of the song's chords (same label as the chord strip in 'degree'
+ * mode, slash bass dropped) in first-appearance order, joined with '–' — e.g. in C:
+ * C G Am F Fm E7 G/B → '1–5–6m–4–4m–37'. N.C./unreadable symbols are skipped. Empty string
+ * when the song has no chord.
  */
 export function degreeSummary(chords: readonly string[], key: Key | string): string {
   const out: string[] = [];
   for (const c of chords) {
-    const d = rootDegree(c, key);
-    if (d !== null && !out.includes(d)) out.push(d);
+    const parts = splitChordSymbol(c);
+    if (!parts) continue;
+    const label = renderChordLabel(parts.root + parts.suffix, 'degree', key);
+    if (!out.includes(label)) out.push(label);
   }
   return out.join('–');
 }
