@@ -87,3 +87,23 @@ export type {
 } from './chordpro';
 export { voiceProgression } from './voicing';
 export type { VoiceProgressionOptions } from './voicing';
+export {
+  degreeToStep,
+  GAP_FILL_LEAP,
+  generateMelody,
+  getMelodyLevel,
+  gradeMelody,
+  MELODY_LEVELS,
+  MELODY_RANGE,
+  melodyToDegreeLabels,
+} from './melody';
+export type {
+  DegreeToken,
+  GeneratedMelody,
+  GradeMelodyOptions,
+  MelodyAnchor,
+  MelodyGrade,
+  MelodyLevel,
+  MelodyLevelId,
+  NoteVerdict,
+} from './melody';
