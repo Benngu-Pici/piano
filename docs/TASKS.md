@@ -34,7 +34,7 @@ Trạng thái: todo · in-progress · review · done · blocked
 | T-051 | F1 useChordDrill + contract + màn hình thô | feature-dev | T-010, T-021, T-040, T-050 | done | | |
 | T-052 | F2 useEarDegree + contract + màn hình thô | feature-dev | T-012, T-022, T-040, T-050 | done | | |
 | T-053 | Router + app shell (routes, phím tắt toàn app) | claude | T-051, T-052 | done | | |
-| T-031 | Style trang Chord Drill + Nghe bậc + Kiểm tra thiết bị | AG-Designer | T-030, T-051, T-052 | in-progress | JOB-002 | |
+| T-031 | Style trang Chord Drill + Nghe bậc + Kiểm tra thiết bị | AG-Designer | T-030, T-051, T-052 | done | JOB-002 | |
 | T-091 | QA S2: E2E smoke mọi route, fallback bàn phím | qa-reviewer | T-053 | done | | |
 
 ## S3 — Kiểm thử MVP với MIDI thật
@@ -42,3 +42,6 @@ Trạng thái: todo · in-progress · review · done · blocked
 |----|------|-------|-----------|------------|--------|---------|
 | T-060 | Vòng test trình duyệt MVP | AG-Tester | T-031 | todo | JOB-003 | |
 | T-061 | Test tay với MIDI thật theo QA_MANUAL | người dùng | T-031 | todo | | cần cắm đàn |
+| T-054 | Chấm điểm theo câu, BUG-007, BUG-008 | feature-dev | T-051 | done | | |
+| T-092 | E2E cho trang đã style + review src/pages | qa-reviewer | T-031 | done | | BUG-009..013 |
+| T-032 | Sửa BUG-009..013, nối TODO_PAGE_STRINGS, sidebar full height | AG-Designer | T-092, T-044 | in-progress | JOB-003 | |

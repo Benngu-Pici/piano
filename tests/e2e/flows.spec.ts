@@ -1,11 +1,12 @@
 /// <reference lib="dom" />
 // page.evaluate / addInitScript callbacks run in the browser (tsconfig.node.json has no DOM lib).
-import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { expect, test, type ConsoleMessage, type Locator, type Page } from '@playwright/test';
 
 /**
- * S2 end-to-end flows (T-091): Chord Drill + Nghe bậc driven by the computer-keyboard MIDI
- * fallback (A S D F G H J K = C4..C5). No Web MIDI permission is granted.
- * Texts come from src/content/strings.vi.ts (drill.*, ear.*, feedback.*, common.*).
+ * End-to-end flows on the styled pages (T-092: src/pages/* inside AppShell), driven by the
+ * computer-keyboard MIDI fallback (A S D F G H J K = C4..C5). No Web MIDI permission is granted.
+ * Texts come from src/content/strings.vi.ts (drill.*, ear.*, device.*, feedback.*, common.*,
+ * theory.*, chord.*, piano.*).
  */
 
 const IGNORED_ERRORS: readonly RegExp[] = [/requestMIDIAccess/i, /favicon\.ico/i];
@@ -54,22 +55,32 @@ async function countAttempts(page: Page): Promise<number> {
   );
 }
 
+/** Setup chips are toggle buttons (`aria-pressed`) inside a fieldset named by its legend. */
+const chip = (group: Locator, name: string): Locator =>
+  group.getByRole('button', { name, exact: true });
+
 /**
- * Restricts the drill to C major, root position, via the setup UI
- * (keys = [C] comes from the seeded `preferredKeys`).
+ * Restricts the drill to C major, root position, via the setup chips. Keys = [C] comes from the
+ * seeded `preferredKeys` (the "Tone" group has no accessible name — BUG-009 — so it is verified
+ * indirectly: every prompt must be C). Leaves focus on the last clicked chip.
  */
 async function configureCMajorRoot(page: Page): Promise<void> {
   const qualities = page.getByRole('group', { name: 'Loại hợp âm' });
-  await expect(qualities.getByRole('checkbox', { name: 'Trưởng (C)' })).toBeChecked();
-  await qualities.getByRole('checkbox', { name: 'Thứ (Cm)' }).uncheck();
+  await expect(chip(qualities, 'Trưởng (C)')).toHaveAttribute('aria-pressed', 'true');
+  await chip(qualities, 'Thứ (Cm)').click();
+  await expect(chip(qualities, 'Thứ (Cm)')).toHaveAttribute('aria-pressed', 'false');
+  await expect(qualities.locator('button[aria-pressed="true"]')).toHaveCount(1);
+
   const inversions = page.getByRole('group', { name: 'Thế đảo' });
-  await expect(inversions.getByRole('checkbox', { name: 'Thế gốc' })).toBeChecked();
-  await inversions.getByRole('checkbox', { name: 'Thế đảo 1' }).uncheck();
-  await inversions.getByRole('checkbox', { name: 'Thế đảo 2' }).uncheck();
-  const keys = page.getByRole('group', { name: 'Tone', exact: true });
-  await expect(keys.getByRole('checkbox', { name: 'C', exact: true })).toBeChecked();
-  await expect(keys.getByRole('checkbox', { checked: true })).toHaveCount(1);
+  await expect(chip(inversions, 'Thế gốc')).toHaveAttribute('aria-pressed', 'true');
+  await chip(inversions, 'Thế đảo 1').click();
+  await chip(inversions, 'Thế đảo 2').click();
+  await expect(inversions.locator('button[aria-pressed="true"]')).toHaveCount(1);
 }
+
+/** strings.chord.targetLabel + symbol: the ChordDisplay region. */
+const chordPrompt = (page: Page, symbol: string): Locator =>
+  page.getByRole('region', { name: `Hợp âm mục tiêu: ${symbol}`, exact: true });
 
 /** Installs an in-page probe: time from the last `KeyG` keydown to the first ✓ feedback. */
 async function installLatencyProbe(page: Page): Promise<void> {
@@ -102,6 +113,9 @@ async function playCMajor(page: Page): Promise<void> {
   await page.keyboard.up('a');
 }
 
+/** The "Đúng" StatTile delta: strings.common.correctCount inside the score region. */
+const scoreRegion = (page: Page): Locator => page.getByRole('region', { name: 'Điểm' });
+
 test.describe('Chord Drill flow (/drill)', () => {
   test.beforeEach(async ({ page }) => {
     await seedSettings(page, { keyboardFallback: true, preferredKeys: ['C'] });
@@ -113,22 +127,25 @@ test.describe('Chord Drill flow (/drill)', () => {
     const errors = collectErrors(page);
     await page.goto('/drill');
     await configureCMajorRoot(page);
-    // Move focus off the checkbox: the fallback ignores keys while an <input> is focused.
+    // Move focus off the chip (neutral spot).
     await page.getByRole('heading', { level: 1 }).click();
 
     await page.keyboard.press('Enter');
-    const prompt = page.getByTestId('drill-prompt');
-    await expect(prompt).toHaveText('C');
-    await expect(page.getByText('Thế gốc', { exact: true }).last()).toBeVisible();
+    const prompt = chordPrompt(page, 'C');
+    await expect(prompt).toBeVisible();
+    // strings.theory.inversions[0]
+    await expect(prompt.getByText('gốc', { exact: true })).toBeVisible();
     const feedback = page.getByTestId('drill-feedback');
     await expect(feedback).toHaveText('Đang chờ bạn bấm…');
-    await expect(page.getByText(/Đúng 0\/0/)).toBeVisible();
+    // Setup panel is hidden while running.
+    await expect(page.getByRole('heading', { name: 'Thiết lập bài tập' })).toBeHidden();
 
     await installLatencyProbe(page);
     await playCMajor(page);
 
     await expect(feedback).toContainText('✓ Đúng!');
-    await expect(page.getByText(/Đúng 1\/1/)).toBeVisible();
+    await expect(prompt).toHaveAttribute('data-status', 'correct');
+    await expect(scoreRegion(page).getByText('Đúng 1/1')).toBeVisible();
 
     const { keyAt, okAt } = await page.evaluate(
       () => (window as unknown as { __pe: { keyAt: number; okAt: number } }).__pe,
@@ -142,13 +159,13 @@ test.describe('Chord Drill flow (/drill)', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  test('setup checkboxes do not swallow fallback notes once the drill runs', async ({ page }) => {
-    // Regression guard: focus stays on the last clicked checkbox; starting the drill disables the
-    // fieldset, which must drop focus so the fallback (ignores keys on <input>) plays again.
+  test('setup chips do not swallow fallback notes once the drill runs', async ({ page }) => {
+    // Regression guard: focus stays on the last clicked chip; Enter must start the drill (not
+    // re-toggle the chip) and the fallback must still play once the setup panel unmounts.
     await page.goto('/drill');
-    await configureCMajorRoot(page); // leaves focus on the "Thế đảo 2" checkbox
+    await configureCMajorRoot(page); // leaves focus on the "Thế đảo 2" chip
     await page.keyboard.press('Enter');
-    await expect(page.getByTestId('drill-prompt')).toHaveText('C');
+    await expect(chordPrompt(page, 'C')).toBeVisible();
     await playCMajor(page);
     await expect(page.getByTestId('drill-feedback')).toContainText('✓ Đúng!', { timeout: 2000 });
   });
@@ -158,7 +175,7 @@ test.describe('Chord Drill flow (/drill)', () => {
     await configureCMajorRoot(page);
     await page.getByRole('heading', { level: 1 }).click();
     await page.keyboard.press('Enter');
-    await expect(page.getByTestId('drill-prompt')).toHaveText('C');
+    await expect(chordPrompt(page, 'C')).toBeVisible();
     await playCMajor(page);
     await expect(page.getByTestId('drill-feedback')).toContainText('✓');
 
@@ -166,6 +183,22 @@ test.describe('Chord Drill flow (/drill)', () => {
     await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     expect(await countAttempts(page)).toBeGreaterThan(0);
+  });
+
+  test.fixme('"Tone" key chips are exposed as a named group (BUG-009)', async ({ page }) => {
+    await page.goto('/drill');
+    const keys = page.getByRole('group', { name: 'Tone', exact: true });
+    await expect(chip(keys, 'C')).toHaveAttribute('aria-pressed', 'true');
+    await expect(keys.locator('button[aria-pressed="true"]')).toHaveCount(1);
+  });
+
+  test('Start button works with the mouse too', async ({ page }) => {
+    await page.goto('/drill');
+    await configureCMajorRoot(page);
+    await page.getByRole('button', { name: /^Bắt đầu/ }).click();
+    await expect(chordPrompt(page, 'C')).toBeVisible();
+    await page.getByRole('button', { name: /^Dừng/ }).click();
+    await expect(page.getByRole('heading', { name: 'Thiết lập bài tập' })).toBeVisible();
   });
 });
 
@@ -183,13 +216,14 @@ test.describe('Nghe bậc flow (/ear)', () => {
     await expect(status).toBeVisible();
     // Cadence (I–IV–V–I) then the target note → "Đây là bậc mấy?"
     await expect(status).toHaveText('Đây là bậc mấy?', { timeout: 15_000 });
-    await expect(page.getByRole('button', { name: '3', exact: true })).toBeEnabled();
+    const degrees = page.getByRole('group', { name: 'Các bậc được hỏi' });
+    await expect(degrees.getByRole('button', { name: /^bậc 3 —/ })).toBeEnabled();
 
     await page.keyboard.press('3');
     const feedback = page.getByTestId('ear-feedback');
-    await expect(feedback).toHaveText(/^(✓ Đúng!|✗ Sai)/);
+    await expect(feedback).toHaveText(/^(Đúng!|Sai)/);
     await expect(feedback).toContainText('Đáp án: bậc');
-    await expect(page.getByText(/Đúng [01]\/1/)).toBeVisible();
+    await expect(scoreRegion(page).getByText(/^Đúng [01]\/1$/)).toBeVisible();
 
     await expect.poll(() => countAttempts(page)).toBeGreaterThan(0);
     expect(errors, errors.join('\n')).toEqual([]);
@@ -198,22 +232,29 @@ test.describe('Nghe bậc flow (/ear)', () => {
 
 test.describe('Thiết bị (/device) keyboard fallback toggle', () => {
   const toggle = (page: Page) =>
-    page.getByRole('checkbox', { name: /Dùng bàn phím máy tính thay đàn/ });
+    page.getByRole('switch', { name: 'Dùng bàn phím máy tính thay đàn' });
 
   test('turning the fallback on lets A play C4 right away', async ({ page }) => {
-    // BUG-005: io/keyboardFallback isEditableTarget() treats the focused checkbox as a text field.
+    // BUG-005 regression: focus stays on the switch; keys must still reach the fallback.
     await page.goto('/device');
-    await toggle(page).check();
+    await expect(toggle(page)).toHaveAttribute('aria-checked', 'false');
+    await toggle(page).click();
+    await expect(toggle(page)).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.down('a');
-    await expect(page.getByText(/Đang giữ: C4/)).toBeVisible({ timeout: 2000 });
+    const piano = page.getByRole('group', { name: 'Bàn phím piano ảo' });
+    await expect(piano.getByRole('button', { name: /^C4\b/, pressed: true })).toBeVisible({
+      timeout: 2000,
+    });
     await page.keyboard.up('a');
+    await expect(piano.getByRole('button', { pressed: true })).toHaveCount(0);
   });
 
   test('turning the fallback on is remembered after reload', async ({ page }) => {
-    // BUG-006: the toggle calls enableKeyboardFallback() directly, settings store not updated.
+    // BUG-006 regression: the switch must write settings.keyboardFallback.
     await page.goto('/device');
-    await toggle(page).check();
+    await toggle(page).click();
+    await expect(toggle(page)).toHaveAttribute('aria-checked', 'true');
     await page.reload();
-    await expect(toggle(page)).toBeChecked();
+    await expect(toggle(page)).toHaveAttribute('aria-checked', 'true');
   });
 });
