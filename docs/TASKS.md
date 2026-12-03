@@ -25,7 +25,7 @@ Trạng thái: todo · in-progress · review · done · blocked
 | T-040 | schemas zod + progressions + roadmap + patterns + songs (lời giả) + strings.vi | content-curator | T-001 | done | | |
 | T-041 | Thêm hậu tố "M" (trưởng trên bậc 2/3/6, vd "3M" = E trong C) vào DEGREE_REGEX + test cross-check exampleInC == progressionInKey | content-curator | T-012 | done | | yêu cầu từ music-engine; quy ước: số trơn = hợp âm diatonic |
 | T-030 | Design system + PianoKeyboard + ChordDisplay | AG-Designer | T-001 | in-progress | JOB-001 | |
-| T-090 | QA S1: verify + review engine/io/content | qa-reviewer | T-010..T-040 | todo | | |
+| T-090 | QA S1: verify + review engine/io/content | qa-reviewer | T-010..T-040 | done | | |
 
 ## S2 — F1 + F2 end-to-end (MVP)
 | ID | Task | Owner | Phụ thuộc | Trạng thái | Job AG | Ghi chú |
