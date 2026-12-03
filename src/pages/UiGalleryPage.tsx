@@ -11,6 +11,7 @@ import {
   CardTitle,
   CheckIcon,
   ChordDisplay,
+  ChordProView,
   CrossIcon,
   KeyboardShortcutHint,
   LightbulbIcon,
@@ -28,6 +29,9 @@ import {
   Toast,
   Toggle,
   type ChordDisplayStatus,
+  type ChordProFontScale,
+  type ChordProMode,
+  type SongLine,
 } from '@/ui';
 import { AppShell } from './AppShell';
 import { ChordDrillPage } from './ChordDrillPage';
@@ -86,6 +90,124 @@ const DEMO_CORRECT_NOTES = [55, 58, 63] as const;
 const DEMO_WRONG_NOTES = [61] as const;
 const DEMO_HINT_NOTES = [67, 70, 75] as const;
 
+const CHORDPRO_MODE_TABS: readonly { value: ChordProMode; label: string }[] = [
+  { value: 'name', label: strings.songs.showChords },
+  { value: 'degree', label: strings.songs.showDegrees },
+];
+
+const CHORDPRO_SCALE_TABS: readonly { value: string; label: string }[] = [
+  { value: '1', label: '1×' },
+  { value: '1.25', label: '1.25×' },
+  { value: '1.5', label: '1.5×' },
+  { value: '2', label: '2×' },
+];
+
+/** Lời mẫu viết tay từ `src/content/songs.ts` ("Chiều phố nhỏ (lời mẫu)"), thêm dòng dạo đầu rỗng lời. */
+const DEMO_SONG_LINES: readonly SongLine[] = [
+  { kind: 'directive', name: 'title', value: 'Chiều phố nhỏ (lời mẫu)' },
+  { kind: 'directive', name: 'key', value: 'C' },
+  { kind: 'directive', name: 'tempo', value: '72' },
+  { kind: 'directive', name: 'time', value: '4/4' },
+  {
+    kind: 'directive',
+    name: 'comment',
+    value: 'Lời mẫu tự viết để tập đệm — phiên khúc 1–5–6–4, điệp khúc 4–5–3–6, kết 4–4m–1',
+  },
+  { kind: 'section', label: strings.songs.sections.intro },
+  {
+    kind: 'lyric',
+    segments: [
+      { chord: 'C', text: '' },
+      { chord: 'G', text: '' },
+      { chord: 'Am', text: '' },
+      { chord: 'F', text: '' },
+    ],
+  },
+  { kind: 'empty' },
+  { kind: 'section', label: strings.songs.sections.verse },
+  {
+    kind: 'lyric',
+    segments: [
+      { chord: 'C', text: 'Chiều nay phố nhỏ ' },
+      { chord: 'G', text: 'mưa giăng thật khẽ' },
+    ],
+  },
+  {
+    kind: 'lyric',
+    segments: [
+      { chord: 'Am', text: 'Tách trà còn ấm ' },
+      { chord: 'F', text: 'bên ô cửa quen' },
+    ],
+  },
+  {
+    kind: 'lyric',
+    segments: [
+      { chord: 'C', text: 'Bước chân ai đó ' },
+      { chord: 'G', text: 'qua hiên vội vã' },
+    ],
+  },
+  {
+    kind: 'lyric',
+    segments: [
+      { chord: 'Am', text: 'Để lại câu hát ' },
+      { chord: 'F', text: 'vương trên lối ' },
+      { chord: 'G', text: 'mềm' },
+    ],
+  },
+  { kind: 'empty' },
+  { kind: 'section', label: strings.songs.sections.chorus },
+  {
+    kind: 'lyric',
+    segments: [
+      { chord: 'F', text: 'Hát lên ' },
+      { chord: 'G', text: 'đi, cho ' },
+      { chord: 'Em', text: 'mưa thôi ' },
+      { chord: 'Am', text: 'buồn' },
+    ],
+  },
+  {
+    kind: 'lyric',
+    segments: [
+      { chord: 'F', text: 'Hát lên ' },
+      { chord: 'G', text: 'đi, cho ' },
+      { chord: 'Em', text: 'phố thêm ' },
+      { chord: 'Am', text: 'gần' },
+    ],
+  },
+  {
+    kind: 'lyric',
+    segments: [
+      { chord: 'F', text: 'Một câu ' },
+      { chord: 'G', text: 'ca nhỏ ' },
+      { chord: 'Em', text: 'trong đêm ' },
+      { chord: 'Am', text: 'nay' },
+    ],
+  },
+  {
+    kind: 'lyric',
+    segments: [
+      { chord: 'F', text: 'Ru ta ' },
+      { chord: 'Fm', text: 'yên giấc ' },
+      { chord: 'C', text: 'thôi' },
+    ],
+  },
+];
+
+const DEMO_SONG_DEGREES: Readonly<Record<string, string>> = {
+  C: '1',
+  G: '5',
+  Am: '6m',
+  F: '4',
+  Em: '3m',
+  Fm: '4m',
+};
+
+const DEMO_HIGHLIGHTABLE_LINES = [9, 10, 11, 12, 15, 16, 17, 18] as const;
+
+function formatDemoChordSymbol(symbol: string): string {
+  return symbol.replace(/b/g, strings.theory.flat).replace(/#/g, strings.theory.sharp);
+}
+
 function parsePreview(raw: string | null): PreviewTarget {
   if (raw === 'home' || raw === 'drill' || raw === 'ear' || raw === 'device') return raw;
   return 'gallery';
@@ -114,6 +236,19 @@ export function UiGalleryPage() {
   const [chordWindowMs, setChordWindowMs] = useState(65);
   const [modalOpen, setModalOpen] = useState(false);
   const [toastDismissed, setToastDismissed] = useState(false);
+
+  const [chordProMode, setChordProMode] = useState<ChordProMode>('name');
+  const [chordProScale, setChordProScale] = useState<ChordProFontScale>(1.25);
+  const [showSongChords, setShowSongChords] = useState(true);
+  const [highlightStep, setHighlightStep] = useState(0);
+
+  const renderDemoChord = useCallback(
+    (symbol: string) =>
+      chordProMode === 'degree'
+        ? (DEMO_SONG_DEGREES[symbol] ?? symbol)
+        : formatDemoChordSymbol(symbol),
+    [chordProMode],
+  );
 
   const handleKeyDown = useCallback((midi: number) => {
     setPressedNotes((prev) => {
@@ -208,13 +343,15 @@ export function UiGalleryPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <Tabs
-              items={PREVIEW_TABS}
-              value={preview}
-              onChange={setPreview}
-              ariaLabel={strings.nav.menu}
-            />
+          <div className="flex max-w-full flex-wrap items-center gap-3">
+            <div className="max-w-full overflow-x-auto">
+              <Tabs
+                items={PREVIEW_TABS}
+                value={preview}
+                onChange={setPreview}
+                ariaLabel={strings.nav.menu}
+              />
+            </div>
             <Badge variant="primary" size="sm">
               {isDark ? strings.theme.dark : strings.theme.light}
             </Badge>
@@ -346,10 +483,86 @@ export function UiGalleryPage() {
           </Card>
         </section>
 
-        {/* 2. Button, Badge, Tabs & Form Controls */}
+        {/* 2. ChordProView */}
+        <section aria-labelledby="section-chordpro" className="flex flex-col gap-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 id="section-chordpro" className="font-display text-heading font-bold text-fg">
+                2. ChordProView
+              </h2>
+              <p className="mt-1 text-ui-sm text-fg-muted">{strings.songs.subtitle}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Tabs
+                items={CHORDPRO_MODE_TABS}
+                value={chordProMode}
+                onChange={setChordProMode}
+                ariaLabel={strings.songs.showDegrees}
+              />
+              <Tabs
+                items={CHORDPRO_SCALE_TABS}
+                value={String(chordProScale)}
+                onChange={(v) => setChordProScale(Number(v) as ChordProFontScale)}
+                ariaLabel={strings.settings.displaySection}
+              />
+            </div>
+          </div>
+
+          <Card padding="lg" className="flex flex-col gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+              <div className="flex flex-col gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <CardTitle>Chiều phố nhỏ (lời mẫu)</CardTitle>
+                  <Badge variant="neutral" size="sm">
+                    {strings.common.sampleLyricsBadge}
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-ui-xs text-fg-muted">
+                  <Badge variant="primary" size="sm">
+                    {t(strings.songs.originalKey, { key: 'C' })}
+                  </Badge>
+                  <span>{t(strings.songs.tempo, { bpm: 72 })}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{t(strings.songs.timeSignature, { ts: '4/4' })}</span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4">
+                <Toggle
+                  size="sm"
+                  checked={showSongChords}
+                  onChange={setShowSongChords}
+                  label={strings.songs.showChords}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setHighlightStep((prev) => (prev + 1) % DEMO_HIGHLIGHTABLE_LINES.length)
+                  }
+                >
+                  {strings.common.next}
+                </Button>
+              </div>
+            </div>
+
+            <div className="max-w-3xl">
+              <ChordProView
+                lines={DEMO_SONG_LINES}
+                renderChord={renderDemoChord}
+                mode={chordProMode}
+                fontScale={chordProScale}
+                highlightLine={DEMO_HIGHLIGHTABLE_LINES[highlightStep]}
+                showChords={showSongChords}
+              />
+            </div>
+          </Card>
+        </section>
+
+        {/* 3. Button, Badge, Tabs & Form Controls */}
         <section aria-labelledby="section-controls" className="flex flex-col gap-6">
           <h2 id="section-controls" className="font-display text-heading font-bold text-fg">
-            2. Button, Badge, Tabs &amp; {strings.common.settings}
+            3. Button, Badge, Tabs &amp; {strings.common.settings}
           </h2>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -469,11 +682,11 @@ export function UiGalleryPage() {
           </div>
         </section>
 
-        {/* 3. ProgressRing, StatTile, Toast & Modal */}
+        {/* 4. ProgressRing, StatTile, Toast & Modal */}
         <section aria-labelledby="section-feedback" className="flex flex-col gap-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 id="section-feedback" className="font-display text-heading font-bold text-fg">
-              3. ProgressRing, StatTile, Toast &amp; Modal
+              4. ProgressRing, StatTile, Toast &amp; Modal
             </h2>
             <Button variant="outline" onClick={() => setModalOpen(true)}>
               {strings.common.settings}
@@ -562,10 +775,10 @@ export function UiGalleryPage() {
           </div>
         </section>
 
-        {/* 4. Token Preview */}
+        {/* 5. Token Preview */}
         <section aria-labelledby="section-tokens" className="flex flex-col gap-4 pb-8">
           <h2 id="section-tokens" className="font-display text-heading font-bold text-fg">
-            4. Design Tokens
+            5. Design Tokens
           </h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {[
