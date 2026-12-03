@@ -1,0 +1,43 @@
+# TASKS — bảng công việc (Claude giao việc)
+
+Owner hợp lệ: claude, music-engine, midi-audio, feature-dev, content-curator, qa-reviewer, AG-Designer, AG-Tester.
+Trạng thái: todo · in-progress · review · done · blocked
+
+## S0 — Khởi tạo
+| ID | Task | Owner | Phụ thuộc | Trạng thái | Job AG | Ghi chú |
+|----|------|-------|-----------|------------|--------|---------|
+| T-001 | Scaffold Vite + React 18 + TS strict + Tailwind v4 + ESLint/Prettier + Vitest + Playwright | claude | – | done | | `npm run verify` pass |
+| T-002 | 5 subagent trong .claude/agents | claude | – | done | | |
+| T-003 | docs/* (TASKS, PROGRESS, DECISIONS, BUGS, UI_BRIEF, AG_DESIGNER, AG_TESTER) | claude | – | done | | |
+| T-004 | Worktree ../pianoear-ag (ag/ui) + scripts/ag.ps1, ag.sh | claude | T-001 | done | | |
+| T-005 | Kiểm tra agy + skill UI UX Pro Max | claude | – | blocked | PING | agy 1.5.22 OK; KHÔNG thấy skill UI UX Pro Max trong 113 skill (docs/ag_jobs/PING.result.md) |
+
+## S1 — Engine + MIDI/Audio + Content + Design system
+| ID | Task | Owner | Phụ thuộc | Trạng thái | Job AG | Ghi chú |
+|----|------|-------|-----------|------------|--------|---------|
+| T-010 | identifyChord (đảo, slash, voicing rải nhiều quãng 8) + chordToMidi + matchesTarget | music-engine | T-001 | todo | | |
+| T-011 | transpose ChordPro, toDegree/toRoman | music-engine | T-001 | todo | | |
+| T-012 | progressionInKey, randomKey, scaleDegreeOf, prettyNote (ưu tiên giáng) | music-engine | T-001 | todo | | coverage ≥ 90% |
+| T-020 | midiInput + useMidiInput (reconnect, sustain, held notes, subscribe bus) | midi-audio | T-001 | todo | | |
+| T-021 | chordCapture 120 ms + pedal; keyboardFallback | midi-audio | T-020 | todo | | |
+| T-022 | audio.ts (smplr): playChord, playSequence, playCadence; metronome AudioContext-time | midi-audio | T-001 | todo | | |
+| T-023 | DeviceCheck thô + docs/QA_MANUAL.md | midi-audio | T-020 | todo | | |
+| T-040 | schemas zod + progressions + roadmap + patterns + songs (lời giả) + strings.vi | content-curator | T-001 | todo | | |
+| T-030 | Design system + PianoKeyboard + ChordDisplay | AG-Designer | T-001 | todo | JOB-001 | |
+| T-090 | QA S1: verify + review engine/io/content | qa-reviewer | T-010..T-040 | todo | | |
+
+## S2 — F1 + F2 end-to-end (MVP)
+| ID | Task | Owner | Phụ thuộc | Trạng thái | Job AG | Ghi chú |
+|----|------|-------|-----------|------------|--------|---------|
+| T-050 | Dexie db + settings store (Zustand) | feature-dev | T-001 | todo | | |
+| T-051 | F1 useChordDrill + contract + màn hình thô | feature-dev | T-010, T-021, T-040, T-050 | todo | | |
+| T-052 | F2 useEarDegree + contract + màn hình thô | feature-dev | T-012, T-022, T-040, T-050 | todo | | |
+| T-053 | Router + app shell (routes, phím tắt toàn app) | claude | T-051, T-052 | todo | | |
+| T-031 | Style trang Chord Drill + Nghe bậc + Kiểm tra thiết bị | AG-Designer | T-030, T-051, T-052 | todo | JOB-002 | |
+| T-091 | QA S2: E2E smoke mọi route, fallback bàn phím | qa-reviewer | T-053 | todo | | |
+
+## S3 — Kiểm thử MVP với MIDI thật
+| ID | Task | Owner | Phụ thuộc | Trạng thái | Job AG | Ghi chú |
+|----|------|-------|-----------|------------|--------|---------|
+| T-060 | Vòng test trình duyệt MVP | AG-Tester | T-031 | todo | JOB-003 | |
+| T-061 | Test tay với MIDI thật theo QA_MANUAL | người dùng | T-031 | todo | | cần cắm đàn |
