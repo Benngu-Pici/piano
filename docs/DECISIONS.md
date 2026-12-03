@@ -18,3 +18,8 @@
 
 ## D-005 Antigravity chạy trong worktree `../pianoear-ag` (branch ag/ui)
 - Một job agy một lúc. Kết quả đọc từ `docs/ag_jobs/JOB-xxx.result.md`, không đọc stdout.
+
+## D-006 Thay Antigravity bằng subagent Claude `ui-designer` (2026-12-03)
+- Antigravity hết quota giữa JOB-004. `ChordProView` của JOB-004 đã làm xong nhưng chưa commit → Claude kiểm tra (tsc/eslint/16 test) và thu hồi.
+- Vai AG-Designer + AG-Tester chuyển cho subagent `ui-designer` (.claude/agents/ui-designer.md), dùng skill ui-ux-pro-max chép vào `.claude/skills/` (git-ignored).
+- Làm thẳng trên main (không cần worktree `../pianoear-ag` nữa), giữ quy tắc sở hữu thư mục src/ui, src/pages, src/styles.
