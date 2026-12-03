@@ -522,6 +522,73 @@ export const strings = {
     onBeat: 'Đúng nhịp',
     early: 'Sớm {ms} ms',
     late: 'Trễ {ms} ms',
+    /** Tiết tấu của "Đàn lại giai điệu" (T-124). */
+    melodyRhythm: 'Tiết tấu',
+    earlyShort: 'Sớm',
+    lateShort: 'Muộn',
+    missingNote: 'Thiếu nốt',
+    pitchOnly: 'Chỉ cao độ',
+    rhythmLevelsLabel: 'Cấp tiết tấu',
+    rhythmScore: 'Đúng nhịp {ok}/{total} nốt',
+    clapFirst: 'Vỗ lại nhịp dài–ngắn trước rồi mới đàn',
+    levels: {
+      r1: 'Đen và trắng',
+      r2: 'Móc đơn',
+      r3: 'Đen chấm dôi – móc đơn',
+      r4: 'Đảo phách',
+      r5: 'Chùm ba',
+    },
+  },
+
+  minor: {
+    minorKey: 'Giọng thứ',
+    majorKey: 'Giọng trưởng',
+    keyMode: 'Giọng',
+    natural: 'Thứ tự nhiên',
+    harmonic: 'Thứ hòa âm',
+    scaleLabel: 'Gam thứ',
+    leadingTone: 'Nốt dẫn ♯7',
+    cadence: 'Câu kết i–iv–V7–i',
+    cadenceHint: 'Nghe câu kết i–iv–V7–i để định tone thứ',
+    keyName: '{tonic} thứ',
+    modesLabel: 'Giọng của vòng',
+    bothModes: 'Trưởng + thứ',
+    minorTag: 'thứ',
+  },
+
+  voiceLeading: {
+    title: 'Nối hợp âm',
+    subtitle: 'Đàn liên tiếp các hợp âm của vòng, chuyển thế mượt',
+    instruction: 'Giữ nốt chung, di chuyển ít nhất',
+    instructionLong:
+      'Khi đổi hợp âm, nốt nào có ở cả hai hợp âm thì giữ nguyên; các nốt còn lại đi tới nốt gần nhất (thường chỉ 1–2 phím). Chọn thế đảo thay vì nhảy về thế gốc.',
+    lengthLabel: 'Số hợp âm mỗi chuỗi',
+    lengthValue: '{n} hợp âm',
+    stepOf: 'Hợp âm {current}/{total}',
+    verdict: {
+      smooth: 'Mượt',
+      ok: 'Tạm được',
+      jumpy: 'Nhảy cóc',
+    },
+    keptCommon: 'Giữ {kept}/{possible} nốt chung',
+    extraMotion: 'Di chuyển thừa {n} nửa cung',
+    suggestion: 'Gợi ý thế bấm',
+    suggestionValue: 'Gợi ý thế bấm: {voicing}',
+    showSuggestion: 'Xem gợi ý thế bấm',
+  },
+
+  touch: {
+    title: 'Chất lượng tiếng đàn',
+    leftHeavier: 'Tay trái nặng hơn tay phải {n}',
+    rightHeavier: 'Tay phải nặng hơn tay trái {n}',
+    balanced: 'Hai tay cân bằng',
+    muddyLow: 'Hợp âm trầm bị đục — mở rộng quãng hoặc bỏ quãng 3 ở dưới E3',
+    pedalClean: 'Pedal sạch {clean}/{total}',
+    pedalBlurred: 'Pedal nhòe khi đổi hợp âm — nhả pedal ngay khi đánh hợp âm mới rồi đạp lại',
+    noPedal: 'Không dùng pedal',
+    midiOnly: 'chỉ với đàn MIDI',
+    midiOnlyHint:
+      'Nhận xét tiếng đàn chỉ có khi dùng đàn MIDI (micro không đo được lực bấm, pedal).',
   },
 
   log: {

@@ -1,4 +1,11 @@
-import { chordPitchClasses, parseChordSymbol, progressionInKey, transpose } from '@/engine';
+import {
+  chordPitchClasses,
+  minorProgressionInKey,
+  parseChordSymbol,
+  parseMinorRoman,
+  progressionInKey,
+  transpose,
+} from '@/engine';
 import {
   AccompPatternSchema,
   BookLessonSchema,
@@ -7,7 +14,9 @@ import {
   LESSON_HOLD,
   EXAM_DATE,
   MELODY_LEVEL_IDS,
+  MINOR_ROMAN_REGEX,
   PracticeBlockSchema,
+  RHYTHM_LEVEL_IDS,
   ProgressionSchema,
   RoadmapWeekSchema,
   ROADMAP_END,
@@ -21,7 +30,9 @@ import {
   lessonSequence,
   melodyLevels,
   patterns,
+  progressionExample,
   progressions,
+  rhythmLevels,
   roadmap,
   songProtocol,
   songs,
@@ -71,9 +82,52 @@ describe('content', () => {
     }
   });
 
-  it('every progression realises to its exampleInC via the engine', () => {
+  it('every progression realises to its example via the engine (C / A minor)', () => {
     for (const p of progressions) {
-      expect(progressionInKey(p.degrees, 'C'), p.id).toEqual(p.exampleInC.split(/\s+/));
+      if (p.mode === 'minor') {
+        expect(minorProgressionInKey(p.degrees, 'A minor'), p.id).toEqual(
+          p.exampleInAm?.split(/\s+/),
+        );
+        for (const d of p.degrees) expect(parseMinorRoman(d), `${p.id} ${d}`).not.toBeNull();
+      } else {
+        expect(progressionInKey(p.degrees, 'C'), p.id).toEqual(p.exampleInC?.split(/\s+/));
+      }
+    }
+  });
+
+  it('minor progressions (pm-*) give the right chords in A minor', () => {
+    const expected: Record<string, string[]> = {
+      'pm-i-vi-iii-vii': ['Am', 'F', 'C', 'G'],
+      'pm-andalusian': ['Am', 'G', 'F', 'E7'],
+      'pm-i-iv-v7-i': ['Am', 'Dm', 'E7', 'Am'],
+      'pm-bass-chromatic': ['Am', 'Am/G#', 'Am/G', 'D/F#', 'F', 'E7'],
+      'pm-vi-vii-i': ['F', 'G', 'Am'],
+      'pm-i-iv-vii-iii': ['Am', 'Dm', 'G', 'C'],
+      'pm-iv-v7-i-i7': ['Dm', 'E7', 'Am', 'A7'],
+      'pm-i-vi-vii-i': ['Am', 'F', 'G', 'Am'],
+      'pm-i-vi-iv-v7': ['Am', 'F', 'Dm', 'E7'],
+    };
+    const minor = progressions.filter((p) => p.mode === 'minor');
+    expect(minor.length).toBeGreaterThanOrEqual(7);
+    expect(minor.every((p) => p.id.startsWith('pm-'))).toBe(true);
+    for (const [id, chords] of Object.entries(expected)) {
+      const p = progressions.find((x) => x.id === id);
+      expect(p, id).toBeDefined();
+      expect(minorProgressionInKey(p?.degrees ?? [], 'A minor'), id).toEqual(chords);
+    }
+    // Ở Mi thứ: Andalusian = Em D C B7.
+    const andalusian = progressions.find((p) => p.id === 'pm-andalusian')!;
+    expect(minorProgressionInKey(andalusian.degrees, 'E minor')).toEqual(['Em', 'D', 'C', 'B7']);
+    expect(progressionExample(andalusian)).toEqual({ key: 'Am', chords: ['Am', 'G', 'F', 'E7'] });
+    expect(progressionExample(progressions[0]!)).toEqual({
+      key: 'C',
+      chords: ['C', 'G', 'Am', 'F'],
+    });
+    for (const ok of ['i', 'VI', 'V7', 'ii°', '♯vii°7', 'i/♯7', 'i/7', 'IV/♯6', 'V7/iv', 'I7']) {
+      expect(MINOR_ROMAN_REGEX.test(ok), ok).toBe(true);
+    }
+    for (const bad of ['6m', '1', 'X', 'i/', 'vii°°']) {
+      expect(MINOR_ROMAN_REGEX.test(bad), bad).toBe(false);
     }
   });
 
@@ -136,7 +190,16 @@ describe('content', () => {
 
   it('melody levels, phases and song protocol', () => {
     expect(melodyLevels.map((l) => l.id)).toEqual([...MELODY_LEVEL_IDS]);
-    expect(curriculumPhases.flatMap((p) => p.melodyLevels)).toEqual([...MELODY_LEVEL_IDS]);
+    expect(MELODY_LEVEL_IDS.at(-1)).toBe('m6h');
+    expect([...curriculumPhases.flatMap((p) => p.melodyLevels)].sort()).toEqual(
+      [...MELODY_LEVEL_IDS].sort(),
+    );
+    expect(curriculumPhases[2]?.melodyLevels).toContain('m6h');
+    expect(rhythmLevels.map((l) => l.id)).toEqual([...RHYTHM_LEVEL_IDS]);
+    for (const lvl of melodyLevels) {
+      const phase = curriculumPhases.find((p) => p.melodyLevels.includes(lvl.id));
+      expect(phase?.phase, lvl.id).toBe(lvl.phase);
+    }
     expect(songProtocol.map((s) => s.step)).toEqual([1, 2, 3, 4, 5, 6]);
     for (const w of roadmap) {
       const allowed = new Set(
@@ -176,6 +239,117 @@ describe('content', () => {
     expect(PracticeBlockSchema.safeParse({ activity: 'checkpoint', minutes: 25 }).success).toBe(
       true,
     );
+    // T-124: tiết tấu, giọng thứ, nối hợp âm.
+    expect(
+      PracticeBlockSchema.safeParse({
+        activity: 'melodyEcho',
+        minutes: 10,
+        config: { levels: ['m6h'], rhythm: ['r3', 'r4'], randomKey: true },
+      }).success,
+    ).toBe(true);
+    expect(
+      PracticeBlockSchema.safeParse({
+        activity: 'melodyEcho',
+        minutes: 10,
+        config: { levels: ['m1'], rhythm: ['r6'], randomKey: true },
+      }).success,
+    ).toBe(false);
+    const earBlock = (config: object) =>
+      PracticeBlockSchema.safeParse({ activity: 'earDegree', minutes: 5, config }).success;
+    expect(
+      earBlock({
+        mode: 'note',
+        keyMode: 'minor',
+        minorScale: 'harmonic',
+        degrees: [1, 7],
+        randomKey: true,
+      }),
+    ).toBe(true);
+    expect(
+      earBlock({ mode: 'note', minorScale: 'harmonic', degrees: [1, 7], randomKey: true }),
+    ).toBe(false);
+    const drillBlock = (config: object) =>
+      PracticeBlockSchema.safeParse({ activity: 'chordDrill', minutes: 5, config }).success;
+    const drillBase = { keys: ['C'], qualities: ['major'], inversions: [0] };
+    expect(
+      drillBlock({
+        ...drillBase,
+        sequence: { length: 3, progressions: ['p-1-5-6-4'] },
+        touchQuality: true,
+      }),
+    ).toBe(true);
+    expect(drillBlock({ ...drillBase, sequence: { length: 5 } })).toBe(false);
+    expect(
+      PracticeBlockSchema.safeParse({
+        activity: 'progressionQuiz',
+        minutes: 5,
+        config: {
+          progressionIds: ['p-1-5-6-4', 'pm-andalusian'],
+          answerMode: 'choice',
+          randomKey: true,
+          modes: ['major', 'minor'],
+        },
+      }).success,
+    ).toBe(true);
+  });
+
+  it('roadmap T-124: giọng thứ thật, vòng thứ, tiết tấu, nối hợp âm', () => {
+    const blocksOf = (i: number) => {
+      const w = roadmap[i]!;
+      return [...w.plan30, ...w.plan40, ...w.planNoInstrument];
+    };
+    // Tai giọng thứ tuần 3–5: keyMode minor; thứ hòa âm từ tuần 4.
+    for (const i of [2, 3, 4]) {
+      const minorEar = blocksOf(i).filter(
+        (b) => b.activity === 'earDegree' && b.config?.keyMode === 'minor',
+      );
+      expect(minorEar.length, `w${i + 1}`).toBeGreaterThan(0);
+      for (const b of minorEar) {
+        if (b.activity !== 'earDegree') continue;
+        expect(b.config?.minorScale ?? 'natural').toBe(i === 2 ? 'natural' : 'harmonic');
+      }
+    }
+    for (const w of roadmap) {
+      for (const b of [...w.plan30, ...w.plan40, ...w.planNoInstrument]) {
+        if (b.activity === 'earDegree' && b.config?.keyMode !== 'minor') {
+          // Không còn bản tạm 6–7–1–2–3 của giọng trưởng.
+          expect(b.config?.degrees).not.toEqual([6, 7, 1, 2, 3]);
+        }
+        if (b.activity === 'progressionQuiz' && w.index >= 3) {
+          expect(b.config?.modes).toEqual(['major', 'minor']);
+          expect(b.config?.progressionIds.some((id) => id.startsWith('pm-'))).toBe(true);
+        }
+        if (b.activity === 'melodyEcho') {
+          const rhythm = b.config?.rhythm ?? [];
+          if (w.phase === 1) expect(rhythm).toEqual([]);
+          if (w.phase === 2) expect(rhythm).toEqual(['r1', 'r2']);
+          if (w.phase === 3) expect(rhythm).toEqual(['r3', 'r4']);
+          if (w.phase === 4) expect(rhythm).toEqual([...RHYTHM_LEVEL_IDS]);
+        }
+      }
+    }
+    expect(
+      roadmap
+        .filter((w) => w.phase === 3)
+        .some((w) =>
+          w.plan40.some((b) => b.activity === 'melodyEcho' && b.config?.levels.includes('m6h')),
+        ),
+    ).toBe(true);
+    // Nối hợp âm từ tuần 2, độ dài 2 → 4 không giảm, luôn bật touchQuality.
+    const lengths = roadmap.map((w) => {
+      const seq = [...w.plan30, ...w.plan40].filter(
+        (b) => b.activity === 'chordDrill' && b.config?.sequence,
+      );
+      if (w.index >= 2) expect(seq.length, `w${w.index}`).toBe(1);
+      else expect(seq.length).toBe(0);
+      const b = seq[0];
+      if (b?.activity !== 'chordDrill') return 0;
+      expect(b.config?.touchQuality).toBe(true);
+      return b.config?.sequence?.length ?? 0;
+    });
+    expect(lengths[1]).toBe(2);
+    expect(lengths[8]).toBe(4);
+    lengths.slice(2).forEach((n, i) => expect(n).toBeGreaterThanOrEqual(lengths[i + 1] ?? 0));
   });
 
   it('patterns have the right grid sizes', () => {
@@ -238,12 +412,29 @@ describe('content', () => {
     expect(t(strings.device.micHearing, { note: 'A4', cents: -3 })).toBe('Đang nghe: A4 (-3 cent)');
     expect(strings.device.micSection).toBe('Micro (đàn cơ / organ)');
     expect(strings.activities.melodyEcho).toBe('Đàn lại giai điệu');
+    expect(strings.minor.harmonic).toBe('Thứ hòa âm');
+    expect(strings.voiceLeading.verdict.jumpy).toBe('Nhảy cóc');
+    expect(t(strings.voiceLeading.keptCommon, { kept: 2, possible: 3 })).toBe('Giữ 2/3 nốt chung');
+    expect(t(strings.voiceLeading.extraMotion, { n: 4 })).toBe('Di chuyển thừa 4 nửa cung');
+    expect(t(strings.touch.pedalClean, { clean: 5, total: 6 })).toBe('Pedal sạch 5/6');
+    expect(t(strings.touch.leftHeavier, { n: '20%' })).toBe('Tay trái nặng hơn tay phải 20%');
+    expect(strings.rhythm.pitchOnly).toBe('Chỉ cao độ');
+    expect(Object.keys(strings.rhythm.levels)).toEqual([...RHYTHM_LEVEL_IDS]);
   });
 
   it('schemas reject malformed seeds', () => {
     const base = progressions[0];
     expect(ProgressionSchema.safeParse({ ...base, degrees: ['1', 'vi'] }).success).toBe(false);
     expect(ProgressionSchema.safeParse({ ...base, exampleInC: 'C G' }).success).toBe(false);
+    expect(ProgressionSchema.safeParse({ ...base, exampleInC: undefined }).success).toBe(false);
+    const minorBase = progressions.find((p) => p.id === 'pm-andalusian');
+    expect(
+      ProgressionSchema.safeParse({ ...minorBase, degrees: ['1', '5', '6m', '4'] }).success,
+    ).toBe(false);
+    expect(ProgressionSchema.safeParse({ ...minorBase, exampleInAm: undefined }).success).toBe(
+      false,
+    );
+    expect(ProgressionSchema.safeParse({ ...base, degrees: ['i', 'VI'] }).success).toBe(false);
     const pat = patterns[0];
     expect(AccompPatternSchema.safeParse({ ...pat, left: pat?.left.slice(1) }).success).toBe(false);
     const week = roadmap[0];
@@ -292,6 +483,7 @@ describe('content', () => {
         case 'chordDrill':
           return [...(b.config?.keys ?? []), ...(b.config?.minorRoots ?? [])];
         case 'earDegree':
+          return b.config?.keyMode === 'minor' ? [] : (b.config?.keys ?? KEY_NAMES);
         case 'progressionQuiz':
         case 'melodyEcho':
           return b.config?.keys ?? KEY_NAMES;
@@ -337,6 +529,12 @@ describe('content', () => {
     const ids = roadmap.map((w) => w.milestones.map((m) => m.id));
     expect(ids[3]).toContain('w4-drill-12');
     expect(ids[4]).toContain('w5-drill-12-fast');
+    // Tai giọng thứ tuần 3: chủ âm thứ là thứ song song của 9 tone.
+    for (const b of plans(2)) {
+      if (b.activity === 'earDegree' && b.config?.keyMode === 'minor') {
+        expect(b.config.keys).toEqual(['A', 'E', 'D', 'B', 'G', 'F#', 'Db', 'C', 'F']);
+      }
+    }
     // Tai giọng thứ tuần 3–5; giai điệu nhắc tiết tấu từ tuần 3.
     for (const i of [2, 3, 4]) {
       expect(

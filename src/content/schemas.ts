@@ -35,6 +35,35 @@ export const DEGREE_REGEX = /^(b|#)?[1-7](maj7|m7|sus4|add9|dim|m|M|7)?(\/(b|#)?
 export const DegreeStringSchema = z.string().regex(DEGREE_REGEX, 'Chuỗi bậc không hợp lệ');
 export type DegreeString = z.infer<typeof DegreeStringSchema>;
 
+/** Giọng: trưởng hay thứ. */
+export const KEY_MODES = ['major', 'minor'] as const;
+export const KeyModeSchema = z.enum(KEY_MODES);
+export type KeyMode = z.infer<typeof KeyModeSchema>;
+
+/** Gam thứ dùng để tính bậc ở giọng thứ: tự nhiên (bậc 7 = G ở Am) hay hòa âm (♯7 = G♯). */
+export const MINOR_SCALES = ['natural', 'harmonic'] as const;
+export const MinorScaleSchema = z.enum(MINOR_SCALES);
+export type MinorScale = z.infer<typeof MinorScaleSchema>;
+
+const ROMAN_NUMERAL = '(?:VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)';
+const ROMAN_ACC = '[b#♭♯]?';
+
+/**
+ * Token La Mã giọng thứ (khớp `parseMinorRoman` trong src/engine/degrees.ts):
+ * [♭|♯]numeral[hậu tố][/[♭|♯]bậc bass | /numeral đích].
+ * Hoa = trưởng (III, VI, VII, V, V7, I7, IV), thường = thứ (i, iv, v); ii°, ♯vii°7.
+ * Bass `/số` tính theo bậc của giọng thứ tự nhiên: i/♯7 = Am/G♯, i/7 = Am/G, IV/♯6 = D/F♯.
+ * Ví dụ: "i", "VI", "V7", "ii°", "♯vii°7", "i/♯7", "IV/♯6", "V7/iv", "I7".
+ */
+export const MINOR_ROMAN_REGEX = new RegExp(
+  `^${ROMAN_ACC}${ROMAN_NUMERAL}(?:maj7|sus4|add9|°7|ø7|°|7)?(?:/(?:${ROMAN_ACC}[1-7]|${ROMAN_ACC}${ROMAN_NUMERAL}))?$`,
+  'u',
+);
+
+export const MinorRomanSchema = z
+  .string()
+  .regex(MINOR_ROMAN_REGEX, 'Token La Mã giọng thứ không hợp lệ');
+
 /* ------------------------------------------------------------------ */
 /* Vòng hòa âm                                                          */
 /* ------------------------------------------------------------------ */
@@ -44,27 +73,71 @@ export type Difficulty = z.infer<typeof DifficultySchema>;
 
 const IdSchema = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'id phải là kebab-case');
 
+const chordCount = (text: string): number => text.trim().split(/\s+/).length;
+
 export const ProgressionSchema = z
   .object({
     id: IdSchema,
     /** Tên tiếng Việt hiển thị, ví dụ "Vòng 1–5–6–4". */
     name: z.string().min(1),
-    /** Ký hiệu bậc ngắn gọn để hiển thị, ví dụ "1–5–6–4". */
+    /** Ký hiệu bậc ngắn gọn để hiển thị, ví dụ "1–5–6–4" hoặc "i–VI–III–VII". */
     label: z.string().min(1),
-    degrees: z.array(DegreeStringSchema).min(2),
-    /** Tên hợp âm ở tone C, cách nhau bằng dấu cách; số lượng khớp `degrees`. */
-    exampleInC: z.string().min(1),
+    /**
+     * Giọng của vòng; bỏ trống = 'major'.
+     * - major: `degrees` là chuỗi bậc số (DEGREE_REGEX) → engine `progressionInKey`.
+     * - minor: `degrees` là token La Mã giọng thứ (MINOR_ROMAN_REGEX) → engine
+     *   `minorProgressionInKey(degrees, '<tonic> minor')`.
+     */
+    mode: KeyModeSchema.optional(),
+    degrees: z.array(z.string().min(1)).min(2),
+    /** Giọng trưởng (bắt buộc): tên hợp âm ở tone C, cách nhau bằng dấu cách; khớp số `degrees`. */
+    exampleInC: z.string().min(1).optional(),
+    /** Giọng thứ (bắt buộc): tên hợp âm ở La thứ (Am), cách nhau bằng dấu cách. */
+    exampleInAm: z.string().min(1).optional(),
     description: z.string().min(1),
     /** Dùng được cho F3 (Đố vòng hòa âm): vòng ngắn ~3–4 hợp âm, dễ phân biệt. */
     quizable: z.boolean(),
     difficulty: DifficultySchema,
     tags: z.array(z.string().min(1)),
   })
-  .refine((p) => p.exampleInC.trim().split(/\s+/).length === p.degrees.length, {
-    message: 'exampleInC phải có đúng số hợp âm bằng degrees',
-    path: ['exampleInC'],
+  .superRefine((p, ctx) => {
+    const minor = p.mode === 'minor';
+    const re = minor ? MINOR_ROMAN_REGEX : DEGREE_REGEX;
+    p.degrees.forEach((d, i) => {
+      if (!re.test(d)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: minor ? 'Token La Mã giọng thứ không hợp lệ' : 'Chuỗi bậc không hợp lệ',
+          path: ['degrees', i],
+        });
+      }
+    });
+    const field = minor ? 'exampleInAm' : 'exampleInC';
+    const example = minor ? p.exampleInAm : p.exampleInC;
+    if (example === undefined) {
+      ctx.addIssue({ code: 'custom', message: `thiếu ${field}`, path: [field] });
+    } else if (chordCount(example) !== p.degrees.length) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `${field} phải có đúng số hợp âm bằng degrees`,
+        path: [field],
+      });
+    }
   });
 export type Progression = z.infer<typeof ProgressionSchema>;
+
+/** Giọng của vòng (mặc định trưởng). */
+export const progressionMode = (p: Pick<Progression, 'mode'>): KeyMode => p.mode ?? 'major';
+
+/** Ví dụ hiển thị: tone C (trưởng) hoặc Am (thứ) + danh sách hợp âm. */
+export function progressionExample(p: Pick<Progression, 'mode' | 'exampleInC' | 'exampleInAm'>): {
+  key: 'C' | 'Am';
+  chords: string[];
+} {
+  const minor = progressionMode(p) === 'minor';
+  const text = (minor ? p.exampleInAm : p.exampleInC) ?? '';
+  return { key: minor ? 'Am' : 'C', chords: text.trim().split(/\s+/).filter(Boolean) };
+}
 
 /* ------------------------------------------------------------------ */
 /* Lộ trình 9 tuần                                                      */
@@ -107,17 +180,42 @@ export const ChordDrillConfigSchema = z.object({
    * `keys` cho mọi loại hợp âm. Hợp âm trưởng/7/maj7… vẫn lấy gốc từ `keys`.
    */
   minorRoots: z.array(KeyNameSchema).min(1).optional(),
+  /**
+   * Chế độ "Nối hợp âm": đàn chuỗi `length` hợp âm liên tiếp, chấm voice-leading (giữ nốt
+   * chung, di chuyển ít). `progressions` = id vòng lấy chuỗi từ đó (bỏ trống = app tự chọn).
+   * Vòng giọng thứ dùng tonic trong `keys` làm chủ âm giọng thứ.
+   */
+  sequence: z
+    .object({
+      length: z.union([z.literal(2), z.literal(3), z.literal(4)]),
+      progressions: z.array(IdSchema).min(1).optional(),
+    })
+    .optional(),
+  /** Bật nhận xét chất lượng tiếng đàn (cân bằng tay, hợp âm trầm đục, pedal) — chỉ đàn MIDI. */
+  touchQuality: z.boolean().optional(),
 });
 export type ChordDrillConfig = z.infer<typeof ChordDrillConfigSchema>;
 
-export const EarDegreeConfigSchema = z.object({
-  /** note = 1 nốt giai điệu, bass = nốt bass, chord = hợp âm theo bậc. */
-  mode: z.enum(['note', 'bass', 'chord']),
-  degrees: z.array(DegreeNumberSchema).min(2),
-  randomKey: z.boolean(),
-  /** Tone được hỏi khi randomKey; bỏ trống = mọi tone. */
-  keys: z.array(KeyNameSchema).min(1).optional(),
-});
+export const EarDegreeConfigSchema = z
+  .object({
+    /** note = 1 nốt giai điệu, bass = nốt bass, chord = hợp âm theo bậc. */
+    mode: z.enum(['note', 'bass', 'chord']),
+    /**
+     * Giọng được hỏi; bỏ trống = 'major'. (Tên `keyMode` vì `mode` đã là kiểu câu hỏi.)
+     * Khi 'minor': `keys` là chủ âm giọng thứ (A = La thứ) và bậc tính từ chủ âm thứ.
+     */
+    keyMode: KeyModeSchema.optional(),
+    /** Chỉ dùng khi keyMode 'minor'; bỏ trống = 'natural'. 'harmonic' = bậc 7 là nốt dẫn ♯7. */
+    minorScale: MinorScaleSchema.optional(),
+    degrees: z.array(DegreeNumberSchema).min(2),
+    randomKey: z.boolean(),
+    /** Tone được hỏi khi randomKey; bỏ trống = mọi tone. */
+    keys: z.array(KeyNameSchema).min(1).optional(),
+  })
+  .refine((c) => c.minorScale === undefined || c.keyMode === 'minor', {
+    message: "minorScale chỉ dùng với keyMode 'minor'",
+    path: ['minorScale'],
+  });
 export type EarDegreeConfig = z.infer<typeof EarDegreeConfigSchema>;
 
 export const ProgressionQuizConfigSchema = z.object({
@@ -125,8 +223,10 @@ export const ProgressionQuizConfigSchema = z.object({
   /** choice = chọn đáp án, play = đàn lại trên MIDI. */
   answerMode: z.enum(['choice', 'play']),
   randomKey: z.boolean(),
-  /** Tone được hỏi khi randomKey; bỏ trống = mọi tone. */
+  /** Tone được hỏi khi randomKey; bỏ trống = mọi tone. Vòng giọng thứ: tonic = chủ âm thứ. */
   keys: z.array(KeyNameSchema).min(1).optional(),
+  /** Giọng của các vòng được hỏi; bỏ trống = ['major'] (chỉ vòng trưởng). */
+  modes: z.array(KeyModeSchema).min(1).optional(),
 });
 export type ProgressionQuizConfig = z.infer<typeof ProgressionQuizConfigSchema>;
 
@@ -145,13 +245,23 @@ export const RhythmConfigSchema = z.object({
 });
 export type RhythmConfig = z.infer<typeof RhythmConfigSchema>;
 
-/** Cấp độ "Đàn lại giai điệu" (khớp music-engine): m1 dễ nhất → m8 tự do. */
-export const MELODY_LEVEL_IDS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'] as const;
+/**
+ * Cấp độ "Đàn lại giai điệu" (khớp music-engine MELODY_LEVELS, cùng thứ tự):
+ * m1 dễ nhất → m8 tự do; m6h (thứ hòa âm) đứng cuối như engine.
+ */
+export const MELODY_LEVEL_IDS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm6h'] as const;
 export const MelodyLevelIdSchema = z.enum(MELODY_LEVEL_IDS);
 export type MelodyLevelId = z.infer<typeof MelodyLevelIdSchema>;
 
+/** Cấp tiết tấu giai điệu (khớp music-engine RHYTHM_LEVELS). */
+export const RHYTHM_LEVEL_IDS = ['r1', 'r2', 'r3', 'r4', 'r5'] as const;
+export const RhythmLevelIdSchema = z.enum(RHYTHM_LEVEL_IDS);
+export type RhythmLevelId = z.infer<typeof RhythmLevelIdSchema>;
+
 export const MelodyEchoConfigSchema = z.object({
   levels: z.array(MelodyLevelIdSchema).min(1),
+  /** Cấp tiết tấu được hỏi; bỏ trống / rỗng = chỉ chấm cao độ. */
+  rhythm: z.array(RhythmLevelIdSchema).optional(),
   randomKey: z.boolean(),
   /** Tone được hỏi khi randomKey; bỏ trống = mọi tone. */
   keys: z.array(KeyNameSchema).min(1).optional(),
@@ -387,6 +497,15 @@ export const MelodyLevelSchema = z
     path: ['noteCount'],
   });
 export type MelodyLevel = z.infer<typeof MelodyLevelSchema>;
+
+export const RhythmLevelSchema = z.object({
+  id: RhythmLevelIdSchema,
+  name: z.string().min(1),
+  description: z.string().min(1),
+  /** Giai đoạn bắt đầu dùng cấp này. */
+  phase: PhaseSchema,
+});
+export type RhythmLevel = z.infer<typeof RhythmLevelSchema>;
 
 export const CurriculumPhaseSchema = z.object({
   phase: PhaseSchema,

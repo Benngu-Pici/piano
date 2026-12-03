@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { curriculumPhases, melodyLevels, songProtocol } from './curriculum';
+import { curriculumPhases, melodyLevels, rhythmLevels, songProtocol } from './curriculum';
 import { lessonBook } from './lessonBook';
 import { patterns } from './patterns';
 import { progressions } from './progressions';
@@ -12,6 +12,8 @@ import {
   MelodyLevelSchema,
   ProgressionSchema,
   ProtocolStepSchema,
+  RHYTHM_LEVEL_IDS,
+  RhythmLevelSchema,
   RoadmapSchema,
   SongSchema,
   type PracticeBlock,
@@ -21,7 +23,7 @@ import { songs } from './songs';
 export * from './schemas';
 export { progressions } from './progressions';
 export { roadmap, ROADMAP_START, ROADMAP_END, EXAM_DATE } from './roadmap';
-export { melodyLevels, curriculumPhases, songProtocol } from './curriculum';
+export { melodyLevels, rhythmLevels, curriculumPhases, songProtocol } from './curriculum';
 export { patterns } from './patterns';
 export { songs } from './songs';
 export {
@@ -57,6 +59,11 @@ function blockRefs(
   switch (block.activity) {
     case 'progressionQuiz':
       return block.config.progressionIds.map((id) => ({ kind: 'progression' as const, id }));
+    case 'chordDrill':
+      return (block.config.sequence?.progressions ?? []).map((id) => ({
+        kind: 'progression' as const,
+        id,
+      }));
     case 'songs':
       return block.config.songIds.map((id) => ({ kind: 'song' as const, id }));
     case 'rhythm':
@@ -73,6 +80,7 @@ export function validateContent(): void {
   const parsedSongs = z.array(SongSchema).parse(songs);
   const parsedRoadmap = RoadmapSchema.parse(roadmap);
   const parsedLevels = z.array(MelodyLevelSchema).parse(melodyLevels);
+  const parsedRhythmLevels = z.array(RhythmLevelSchema).parse(rhythmLevels);
   const parsedPhases = z.array(CurriculumPhaseSchema).length(4).parse(curriculumPhases);
   const parsedProtocol = z.array(ProtocolStepSchema).length(6).parse(songProtocol);
   const parsedLessons = z.array(BookLessonSchema).min(1).parse(lessonBook);
@@ -90,7 +98,10 @@ export function validateContent(): void {
   const errors: string[] = [];
 
   if (parsedLevels.map((l) => l.id).join() !== MELODY_LEVEL_IDS.join()) {
-    errors.push('melodyLevels phải đủ m1..m8 theo thứ tự');
+    errors.push('melodyLevels phải đủ MELODY_LEVEL_IDS theo thứ tự');
+  }
+  if (parsedRhythmLevels.map((l) => l.id).join() !== RHYTHM_LEVEL_IDS.join()) {
+    errors.push('rhythmLevels phải đủ r1..r5 theo thứ tự');
   }
   parsedPhases.forEach((p, i) => {
     if (p.phase !== i + 1) errors.push(`curriculumPhases[${i}]: phase phải là ${i + 1}`);
@@ -124,6 +135,15 @@ export function validateContent(): void {
       for (const ref of blockRefs(block)) {
         if (!ids[ref.kind].has(ref.id)) {
           errors.push(`tuần ${week.index}: ${ref.kind} "${ref.id}" không tồn tại`);
+        }
+      }
+      if (block.activity === 'progressionQuiz' && block.config) {
+        const modes = block.config.modes ?? ['major'];
+        for (const pid of block.config.progressionIds) {
+          const p = parsedProgressions.find((x) => x.id === pid);
+          if (p && !modes.includes(p.mode ?? 'major')) {
+            errors.push(`tuần ${week.index}: vòng "${pid}" khác giọng với modes của khối đố vòng`);
+          }
         }
       }
     }

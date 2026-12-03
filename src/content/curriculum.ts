@@ -1,6 +1,6 @@
-import type { CurriculumPhase, MelodyLevel, ProtocolStep } from './schemas';
+import type { CurriculumPhase, MelodyLevel, ProtocolStep, RhythmLevel } from './schemas';
 
-/** Cấp độ "Đàn lại giai điệu" — id khớp music-engine (m1..m8). */
+/** Cấp độ "Đàn lại giai điệu" — id và thứ tự khớp music-engine (m1..m8, rồi m6h). */
 export const melodyLevels: readonly MelodyLevel[] = [
   {
     id: 'm1',
@@ -58,6 +58,49 @@ export const melodyLevels: readonly MelodyLevel[] = [
     noteCount: [8, 8],
     phase: 4,
   },
+  {
+    id: 'm6h',
+    name: 'Cấp 6b · Thứ hòa âm',
+    description:
+      '6–8 nốt trong giọng thứ hòa âm: bậc 7 nâng lên thành nốt dẫn ♯7 (G♯ ở La thứ) kéo mạnh về chủ âm.',
+    noteCount: [6, 8],
+    phase: 3,
+  },
+];
+
+/** Cấp tiết tấu của "Đàn lại giai điệu" — id khớp music-engine (r1..r5), nhịp 4/4. */
+export const rhythmLevels: readonly RhythmLevel[] = [
+  {
+    id: 'r1',
+    name: 'Nhịp 1 · Đen và trắng',
+    description: 'Chỉ nốt đen (1 phách) và nốt trắng (2 phách). Đếm to "1–2–3–4".',
+    phase: 2,
+  },
+  {
+    id: 'r2',
+    name: 'Nhịp 2 · Móc đơn',
+    description: 'Thêm cặp móc đơn (2 nốt trong 1 phách). Đếm "1–và–2–và".',
+    phase: 2,
+  },
+  {
+    id: 'r3',
+    name: 'Nhịp 3 · Đen chấm dôi – móc đơn',
+    description: 'Thêm hình dài–ngắn: đen chấm dôi (1,5 phách) rồi móc đơn. Nghe như "taa–ta".',
+    phase: 3,
+  },
+  {
+    id: 'r4',
+    name: 'Nhịp 4 · Đảo phách',
+    description:
+      'Thêm móc–đen–móc: nốt đen vang qua phách nên nghe "lệch nhịp" — rất hay gặp ở pop/V-pop.',
+    phase: 3,
+  },
+  {
+    id: 'r5',
+    name: 'Nhịp 5 · Chùm ba',
+    description: 'Thêm chùm ba móc đơn (3 nốt đều trong 1 phách), như điệu slow rock 12/8.',
+    phase: 4,
+  },
 ];
 
 /** 4 giai đoạn của giáo án 9 tuần (docs/CURRICULUM.md). */
@@ -76,8 +119,8 @@ export const curriculumPhases: readonly CurriculumPhase[] = [
     phase: 2,
     name: 'Bass & chức năng',
     weeks: [3, 5],
-    ear: 'Bậc bass; đố vòng 4 hợp âm (top 10 vòng V-pop); trưởng vs thứ song song',
-    melody: '4–6 nốt, có nhảy quãng, xuống dưới chủ âm (5, 6 thấp)',
+    ear: 'Bậc bass; đố vòng 4 hợp âm (top 10 vòng V-pop + vòng thứ); bậc giọng thứ (tự nhiên → hòa âm)',
+    melody: '4–6 nốt, có nhảy quãng, xuống dưới chủ âm (5, 6 thấp); tiết tấu đen/trắng, móc đơn',
     hands: 'Ballad rải, slow rock, pop móc; bass chạy xuống',
     realSongs: '1 bài mỗi 2 ngày, đủ 6 bước',
     melodyLevels: ['m3', 'm4', 'm5'],
@@ -87,17 +130,18 @@ export const curriculumPhases: readonly CurriculumPhase[] = [
     name: 'Màu sắc',
     weeks: [6, 7],
     ear: 'III7, VI7, I7→IV, iv mượn, sus4/add9; nghe chuyển tone',
-    melody: '6–8 nốt, nốt thăng/giáng lướt, nhịp đơn giản',
+    melody:
+      '6–8 nốt, giọng thứ (cả thứ hòa âm), nốt thăng/giáng lướt; tiết tấu chấm dôi, đảo phách',
     hands: 'Dạo đầu, kết bài, nâng tone',
     realSongs: 'Điệp khúc bài lạ ở 1/2 tốc độ',
-    melodyLevels: ['m6', 'm7'],
+    melodyLevels: ['m6', 'm7', 'm6h'],
   },
   {
     phase: 4,
     name: 'Tổng hợp',
     weeks: [8, 9],
     ear: 'Bài thi rút gọn mỗi ngày',
-    melody: 'Cả điệp khúc bài thật',
+    melody: 'Cả điệp khúc bài thật; mọi tiết tấu kể cả chùm ba',
     hands: 'Setlist Tết 6–8 bài',
     realSongs: '"Bài lạ 15 phút" mỗi ngày; thi ngày 6/2',
     melodyLevels: ['m8'],

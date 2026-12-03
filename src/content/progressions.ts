@@ -1,8 +1,11 @@
 import type { Progression } from './schemas';
 
 /**
- * Kho vòng hòa âm theo bậc (giọng trưởng).
- * Quy ước chuỗi bậc: xem DEGREE_REGEX trong schemas.ts. Hợp âm thứ luôn ghi rõ hậu tố "m".
+ * Kho vòng hòa âm.
+ * - Giọng trưởng (mode bỏ trống): chuỗi bậc số, xem DEGREE_REGEX trong schemas.ts. Hợp âm thứ
+ *   luôn ghi rõ hậu tố "m". Ví dụ ở tone C (`exampleInC`).
+ * - Giọng thứ (mode 'minor', id 'pm-…'): token La Mã giọng thứ, xem MINOR_ROMAN_REGEX —
+ *   hoa = trưởng, thường = thứ, bass `/số` theo bậc của giọng thứ. Ví dụ ở La thứ (`exampleInAm`).
  */
 export const progressions: readonly Progression[] = [
   {
@@ -208,5 +211,124 @@ export const progressions: readonly Progression[] = [
     quizable: true,
     difficulty: 1,
     tags: ['pop', 'dâng'],
+  },
+
+  /* ---------------- Giọng thứ (ví dụ ở La thứ) ---------------- */
+  {
+    id: 'pm-i-vi-iii-vii',
+    name: 'Vòng thứ i–VI–III–VII',
+    label: 'i–VI–III–VII',
+    mode: 'minor',
+    degrees: ['i', 'VI', 'III', 'VII'],
+    exampleInAm: 'Am F C G',
+    description:
+      'Vòng thứ "quốc dân" của ballad buồn V-pop: chính là 6–4–1–5 nhưng nghe với La thứ làm "nhà". Bass đi A → F → C → G, không có nốt thăng nào.',
+    quizable: true,
+    difficulty: 1,
+    tags: ['giọng thứ', 'ballad', 'v-pop'],
+  },
+  {
+    id: 'pm-i-vi-vii-i',
+    name: 'Vòng thứ i–VI–VII–i',
+    label: 'i–VI–VII–i',
+    mode: 'minor',
+    degrees: ['i', 'VI', 'VII', 'i'],
+    exampleInAm: 'Am F G Am',
+    description:
+      'Bass đi lên liền bậc 6 → 7 → 1 về chủ âm thứ mà không cần nốt dẫn — kiểu kết "buồn mà mạnh" rất hay gặp ở điệp khúc V-pop.',
+    quizable: true,
+    difficulty: 1,
+    tags: ['giọng thứ', 'v-pop'],
+  },
+  {
+    id: 'pm-i-iv-v7-i',
+    name: 'Kết thứ i–iv–V7–i',
+    label: 'i–iv–V7–i',
+    mode: 'minor',
+    degrees: ['i', 'iv', 'V7', 'i'],
+    exampleInAm: 'Am Dm E7 Am',
+    description:
+      'Câu kết chuẩn của giọng thứ (thứ hòa âm): V7 là hợp âm TRƯỞNG có nốt dẫn ♯7 (G♯ ở La thứ) kéo mạnh về chủ âm. Dùng để định tone thứ.',
+    quizable: true,
+    difficulty: 1,
+    tags: ['giọng thứ', 'kết', 'thứ hòa âm'],
+  },
+  {
+    id: 'pm-i-vi-iv-v7',
+    name: 'Vòng thứ i–VI–iv–V7',
+    label: 'i–VI–iv–V7',
+    mode: 'minor',
+    degrees: ['i', 'VI', 'iv', 'V7'],
+    exampleInAm: 'Am F Dm E7',
+    description:
+      'Vòng ballad thứ 8x-9x: đi xuống VI, iv rồi treo ở V7 (có G♯) chờ quay lại chủ âm. Nghe "da diết" hơn i–VI–III–VII.',
+    quizable: true,
+    difficulty: 2,
+    tags: ['giọng thứ', 'ballad', '8x-9x', 'thứ hòa âm'],
+  },
+  {
+    id: 'pm-andalusian',
+    name: 'Vòng Andalusian i–VII–VI–V7',
+    label: 'i–VII–VI–V7',
+    mode: 'minor',
+    degrees: ['i', 'VII', 'VI', 'V7'],
+    exampleInAm: 'Am G F E7',
+    description:
+      'Bass đi xuống liền bậc A → G → F → E rồi treo ở V7. Màu Tây Ban Nha / bolero, rất hay gặp trong ballad thứ và nhạc trữ tình.',
+    quizable: true,
+    difficulty: 2,
+    tags: ['giọng thứ', 'bass đi xuống', 'bolero'],
+  },
+  {
+    id: 'pm-i-iv-vii-iii',
+    name: 'Vòng thứ i–iv–VII–III',
+    label: 'i–iv–VII–III',
+    mode: 'minor',
+    degrees: ['i', 'iv', 'VII', 'III'],
+    exampleInAm: 'Am Dm G C',
+    description:
+      'Vòng theo quãng 4 đi lên (A → D → G → C), kết ở III là trưởng song song — câu nhạc "mở" ra sáng hơn trước khi quay về i.',
+    quizable: true,
+    difficulty: 2,
+    tags: ['giọng thứ', 'vòng quãng 5'],
+  },
+  {
+    id: 'pm-vi-vii-i',
+    name: 'Kết ballad VI–VII–i',
+    label: 'VI–VII–i',
+    mode: 'minor',
+    degrees: ['VI', 'VII', 'i'],
+    exampleInAm: 'F G Am',
+    description:
+      'Kết kiểu ballad/pop: hai hợp âm trưởng đi lên liền bậc rồi đáp về chủ âm thứ. Không có nốt dẫn nên nghe mềm hơn V7–i.',
+    quizable: true,
+    difficulty: 1,
+    tags: ['giọng thứ', 'kết', 'ballad'],
+  },
+  {
+    id: 'pm-iv-v7-i-i7',
+    name: 'Vòng thứ iv–V7–i–I7',
+    label: 'iv–V7–i–I7',
+    mode: 'minor',
+    degrees: ['iv', 'V7', 'i', 'I7'],
+    exampleInAm: 'Dm E7 Am A7',
+    description:
+      'Chủ âm thứ biến thành I7 (A7 có C♯) — át phụ kéo về iv khi lặp vòng. Nghe chỗ hợp âm chủ bỗng "sáng" lên ngay trước Dm.',
+    quizable: true,
+    difficulty: 3,
+    tags: ['giọng thứ', 'át phụ', 'hợp âm 7'],
+  },
+  {
+    id: 'pm-bass-chromatic',
+    name: 'Bass thứ đi xuống nửa cung',
+    label: 'i–i/♯7–i/7–IV/♯6–VI–V7',
+    mode: 'minor',
+    degrees: ['i', 'i/♯7', 'i/7', 'IV/♯6', 'VI', 'V7'],
+    exampleInAm: 'Am Am/G# Am/G D/F# F E7',
+    description:
+      'Tay phải giữ Am, tay trái đi xuống từng nửa cung A → G♯ → G → F♯ → F → E. Đoạn dạo/điệp khúc ballad thứ kinh điển; IV/♯6 là D trưởng mượn từ thứ giai điệu.',
+    quizable: false,
+    difficulty: 3,
+    tags: ['giọng thứ', 'bass', 'hợp âm đảo', 'ballad'],
   },
 ];
