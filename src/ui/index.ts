@@ -18,6 +18,14 @@ export {
   type ChordDisplayStatus,
 } from './ChordDisplay';
 export {
+  ChordProView,
+  type ChordProFontScale,
+  type ChordProMode,
+  type ChordProViewProps,
+  type Segment,
+  type SongLine,
+} from './ChordProView';
+export {
   KeyboardShortcutHint,
   type KeyboardShortcutHintProps,
   type ShortcutItem,
