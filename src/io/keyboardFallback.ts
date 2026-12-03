@@ -65,6 +65,8 @@ interface FallbackState {
 }
 
 let current: FallbackState | null = null;
+/** Số lần đang bị tạm dừng (ref-count) — > 0 thì bỏ qua mọi phím. Giữ qua enable/disable. */
+let suspendCount = 0;
 
 /** Các `<input type>` nhập chữ — phím gõ vào đây không được thành nốt. */
 const TEXT_INPUT_TYPES = new Set([
@@ -136,6 +138,9 @@ export function enableKeyboardFallback(opts: KeyboardFallbackOptions = {}): void
 
   s.onKeyDown = (ev: Event) => {
     const e = ev as KeyboardEvent;
+    if (suspendCount > 0) return;
+    // Trang đã tự xử lý phím này (phím tắt riêng) → không thành nốt.
+    if (e.defaultPrevented) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (isEditableTarget(e.target)) return;
     if (e.code === OCTAVE_DOWN_CODE || e.code === OCTAVE_UP_CODE) {
@@ -191,6 +196,26 @@ export function disableKeyboardFallback(): void {
   s.target.removeEventListener('keyup', s.onKeyUp);
   if (typeof window !== 'undefined') window.removeEventListener('blur', s.onBlur);
   current = null;
+}
+
+/**
+ * Tạm dừng fallback bàn phím (cho trang có phím tắt chữ riêng). Ref-counted: fallback chỉ
+ * hoạt động lại khi mọi lời gọi đã resume. Lần suspend đầu tiên nhả mọi nốt fallback đang giữ.
+ * Trả về hàm resume (gọi nhiều lần vô hại).
+ */
+export function suspendKeyboardFallback(): () => void {
+  suspendCount += 1;
+  if (suspendCount === 1 && current) releaseAll(current);
+  let resumed = false;
+  return () => {
+    if (resumed) return;
+    resumed = true;
+    suspendCount = Math.max(0, suspendCount - 1);
+  };
+}
+
+export function isKeyboardFallbackSuspended(): boolean {
+  return suspendCount > 0;
 }
 
 export function isKeyboardFallbackEnabled(): boolean {

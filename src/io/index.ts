@@ -34,6 +34,8 @@ export {
   enableKeyboardFallback,
   disableKeyboardFallback,
   isKeyboardFallbackEnabled,
+  suspendKeyboardFallback,
+  isKeyboardFallbackSuspended,
   getKeyboardOctave,
   keyboardCodeToMidi,
   isEditableTarget,

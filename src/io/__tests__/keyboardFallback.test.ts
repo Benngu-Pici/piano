@@ -5,6 +5,8 @@ import {
   getKeyboardOctave,
   isEditableTarget,
   isKeyboardFallbackEnabled,
+  isKeyboardFallbackSuspended,
+  suspendKeyboardFallback,
   KEYBOARD_MAP,
   keyboardCodeToMidi,
 } from '../keyboardFallback';
@@ -166,5 +168,63 @@ describe('keyboardFallback', () => {
     expect(events.at(-1)).toMatchObject({ note: 48, velocity: 50 });
     key('keydown', 'KeyX');
     expect(onOctaveChange).toHaveBeenCalledWith(4);
+  });
+});
+
+describe('suspendKeyboardFallback (BUG-015)', () => {
+  it('ignores keys while suspended and releases held notes on suspend', () => {
+    key('keydown', 'KeyA');
+    const resume = suspendKeyboardFallback();
+    expect(isKeyboardFallbackSuspended()).toBe(true);
+    expect(notes()).toEqual([
+      ['noteon', 60],
+      ['noteoff', 60],
+    ]);
+    events.length = 0;
+    key('keyup', 'KeyA');
+    key('keydown', 'KeyD');
+    key('keydown', 'KeyX');
+    expect(events).toEqual([]);
+    expect(getKeyboardOctave()).toBe(4);
+    resume();
+    expect(isKeyboardFallbackSuspended()).toBe(false);
+    key('keydown', 'KeyD');
+    expect(notes()).toEqual([['noteon', 64]]);
+  });
+
+  it('is ref-counted and resume is idempotent', () => {
+    const r1 = suspendKeyboardFallback();
+    const r2 = suspendKeyboardFallback();
+    r1();
+    r1();
+    key('keydown', 'KeyA');
+    expect(events).toEqual([]);
+    expect(isKeyboardFallbackSuspended()).toBe(true);
+    r2();
+    key('keydown', 'KeyA');
+    expect(notes()).toEqual([['noteon', 60]]);
+  });
+
+  it('suspension persists across re-enable', () => {
+    const resume = suspendKeyboardFallback();
+    enableKeyboardFallback({ bus });
+    key('keydown', 'KeyA');
+    expect(events).toEqual([]);
+    resume();
+    key('keydown', 'KeyA');
+    expect(notes()).toEqual([['noteon', 60]]);
+  });
+
+  it('ignores keydown already defaultPrevented by a page shortcut', () => {
+    const shortcut = (e: Event) => e.preventDefault();
+    window.addEventListener('keydown', shortcut, { capture: true });
+    try {
+      key('keydown', 'KeyD');
+      expect(events).toEqual([]);
+    } finally {
+      window.removeEventListener('keydown', shortcut, { capture: true });
+    }
+    key('keydown', 'KeyD');
+    expect(notes()).toEqual([['noteon', 64]]);
   });
 });
