@@ -43,3 +43,13 @@
 - T-105, T-106: Trợ lý gỡ bài có sáu bước, drone, tap tempo, metronome, đổi tone và lưu vòng hợp âm. Bộ chọn nguồn vào xuất hiện trên máy tính và điện thoại. Trang Thiết bị có đo nhiễu và chỉnh dây micro.
 - T-108: Đã nối đăng nhập bằng liên kết email và đồng bộ tiến độ. Còn cần chạy migration, cấu hình project Supabase và thử qua hai thiết bị thật. Xem [hướng dẫn Supabase](SUPABASE.md).
 - Kiểm thử cục bộ: 574 test Vitest và 46 test Playwright trên Chrome qua. Còn chờ kiểm thử MIDI và micro trên đàn thật.
+
+## 2026-12-04 — S5 (giáo án tới Tết, đa thiết bị, góp ý giáo viên)
+- Giáo án docs/CURRICULUM.md: 4 giai đoạn, buổi 40'/30'/không đàn 20', kiểm tra Chủ nhật, thi 6/2/2027.
+- T-100 micro (piano cơ/organ): YIN pitch, chroma chấm hợp âm, hiệu chỉnh dây/nhiễu. T-106 chọn nguồn vào; T-103 Leitner + lên/lùi cấp (DB v3).
+- T-109 PWA + GitHub Pages: https://benngu-pici.github.io/piano/ (repo public Benngu-Pici/piano; lịch sử commit đổi sang email noreply).
+- Codex làm thay khi Claude hết quota: trang Today/Melody/Checkpoint/Protocol/Settings/Lessons, đồng bộ Supabase (chưa bật — chờ người dùng tạo project, docs/SUPABASE.md).
+- Góp ý giáo viên (6 điểm) → T-120..T-127: giọng thứ (La Mã thứ, cadence i–iv–V7–i, 9 vòng thứ, nghe bậc thứ tự nhiên/hòa âm, m6h), nối hợp âm (chấm mượt + gợi ý thế bấm), velocity/pedal (cân bằng tay, trầm đục, pedal nhòe), tiết tấu r1–r5, tuần 1–2 chỉ 6 tone dễ, giáo trình 10 bài mới + bản nhạc SVG đầy đủ.
+- BUG-019 (tách tay khi chấm nối hợp âm) fixed.
+- verify: 726 unit test, build OK; Playwright 47/47.
+- Còn: test thật trên MIDI + piano cơ qua micro (T-061); bật Supabase.
