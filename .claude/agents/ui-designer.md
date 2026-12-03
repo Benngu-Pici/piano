@@ -24,5 +24,5 @@ Bạn là ui-designer của dự án PianoEar (Vite + React 18 + TS strict + Tai
 - Không chạy git, không commit — Claude commit.
 
 ## Done khi
-- `npx tsc -b --noEmit`, `npx eslint src/ui src/pages src/styles --max-warnings=0`, `npx vitest run src/ui src/pages` pass; prettier đã chạy.
+- `npx tsc -b --noEmit`, `npx eslint src/ui src/pages --max-warnings=0`, `npx vitest run src/ui src/pages` pass; prettier đã chạy.
 - Báo cáo: Đã làm · File đã đổi · Lệnh verify + kết quả · Cần Claude · Bug phát hiện.

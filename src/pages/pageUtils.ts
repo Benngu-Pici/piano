@@ -45,31 +45,6 @@ export function toggleInList<T>(list: readonly T[], item: T): T[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 }
 
-/**
- * Chữ tạm cho trang, chờ content-curator thêm vào `strings.vi.ts` (xem báo cáo T-033).
- * Đường dẫn đề xuất ghi ở comment từng key.
- */
-export const TODO_PAGE_STRINGS = {
-  /** strings.songs.saveYourKey */
-  saveYourKey: 'Lưu tone {key} cho bài này',
-  /** strings.songs.saveYourKeyShort */
-  saveYourKeyShort: 'Lưu tone',
-  /** strings.songs.goToLine */
-  goToLine: 'Tới dòng {line} trong ô ChordPro',
-  /** strings.songs.toolbarLabel */
-  songToolbar: 'Điều khiển bài',
-  /** strings.songs.saving */
-  saving: 'Đang lưu…',
-  /** strings.shortcuts.keys.transpose */
-  keyTranspose: '− / +',
-  /** strings.shortcuts.keys.degreeToggle */
-  keyDegreeToggle: 'D',
-  /** strings.shortcuts.transpose */
-  transposeAction: 'Hạ / nâng nửa cung',
-  /** strings.shortcuts.degreeToggle */
-  degreeToggleAction: 'Bật / tắt bậc',
-} as const;
-
 /** Lệch tone −11..11 → lệch tương đương −5..6 (khớp `SongKeyOption.offset`). */
 export function normalizeKeyOffset(offset: number): number {
   const m = ((offset % 12) + 12) % 12;

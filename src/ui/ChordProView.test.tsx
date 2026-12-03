@@ -123,6 +123,24 @@ describe('ChordProView', () => {
     expect(screen.getByText('Phiên khúc 1–5–6–4')).not.toBeNull();
   });
 
+  it('renders section lines with section "comment" as italic comments, not section labels', () => {
+    const lines: SongLine[] = [
+      { kind: 'section', label: 'Điệp khúc', section: 'chorus' },
+      { kind: 'section', label: 'Hát chậm, nhẹ nhàng', section: 'comment' },
+    ];
+    const { container } = render(<ChordProView lines={lines} renderChord={(s) => s} />);
+
+    const comment = container.querySelector('[data-line-index="1"]');
+    expect(comment?.getAttribute('data-line-kind')).toBe('comment');
+    expect(comment?.textContent).toBe('Hát chậm, nhẹ nhàng');
+    expect(comment?.className).toContain('italic');
+    expect(comment?.className).not.toContain('uppercase');
+
+    const section = container.querySelector('[data-line-index="0"]');
+    expect(section?.getAttribute('data-line-kind')).toBe('section');
+    expect(container.querySelectorAll('[data-line-kind="section"]')).toHaveLength(1);
+  });
+
   it('applies distinct mono styling in degree mode and scales font with fontScale', () => {
     const degreeMap: Record<string, string> = {
       C: '1',

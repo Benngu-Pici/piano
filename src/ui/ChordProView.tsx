@@ -9,7 +9,7 @@ export type Segment = {
 export type SongLine =
   | { kind: 'lyric'; segments: Segment[] }
   | { kind: 'directive'; name: string; value: string }
-  | { kind: 'section'; label: string }
+  | { kind: 'section'; label: string; section?: 'chorus' | 'verse' | 'bridge' | 'comment' }
   | { kind: 'empty' };
 
 export type ChordProMode = 'name' | 'degree';
@@ -74,6 +74,19 @@ function ChordProViewInner({
         }
 
         if (line.kind === 'section') {
+          if (line.section === 'comment') {
+            if (line.label.trim().length === 0) return null;
+            return (
+              <p
+                key={lineIndex}
+                data-line-index={lineIndex}
+                data-line-kind="comment"
+                className="my-[0.25em] border-l-2 border-border-strong pl-3 text-[0.78em] italic leading-[1.45] text-fg-muted"
+              >
+                {line.label}
+              </p>
+            );
+          }
           return (
             <div
               key={lineIndex}

@@ -30,7 +30,6 @@ import {
 } from '@/ui';
 import { cn } from '@/ui/cn';
 import {
-  TODO_PAGE_STRINGS,
   formatSignedOffset,
   hasModifierKey,
   isInteractiveTarget,
@@ -46,8 +45,8 @@ const FONT_PREVIEW_PX: Readonly<Record<SongFontScale, number>> = {
 };
 
 const SHORTCUTS: readonly ShortcutItem[] = [
-  { keys: TODO_PAGE_STRINGS.keyTranspose, label: TODO_PAGE_STRINGS.transposeAction },
-  { keys: TODO_PAGE_STRINGS.keyDegreeToggle, label: TODO_PAGE_STRINGS.degreeToggleAction },
+  { keys: strings.shortcuts.keys.transpose, label: strings.shortcuts.transpose },
+  { keys: strings.shortcuts.keys.degreeToggle, label: strings.shortcuts.degreeToggle },
 ];
 
 /** Thuộc tính đánh dấu thanh công cụ: nút trong đó không chặn phím tắt +/−/D. */
@@ -194,7 +193,7 @@ function SongToolbar({ v }: { v: SongViewApi }) {
     <div
       {...toolbarProps}
       role="group"
-      aria-label={TODO_PAGE_STRINGS.songToolbar}
+      aria-label={strings.songs.toolbarLabel}
       className={cn(
         'sticky top-14 z-20 -mx-4 border-y border-border bg-bg/95 px-4 py-2 backdrop-blur-md',
         'sm:-mx-6 sm:px-6 md:top-0 md:mx-0 md:rounded-lg md:border md:bg-surface/95 md:px-3 md:shadow-sm',
@@ -313,8 +312,8 @@ function SongToolbar({ v }: { v: SongViewApi }) {
           ) : (
             <IconToolButton
               onClick={() => v.saveYourKey()}
-              label={t(TODO_PAGE_STRINGS.saveYourKey, { key: v.currentKeyDisplay })}
-              text={TODO_PAGE_STRINGS.saveYourKeyShort}
+              label={t(strings.songs.saveYourKey, { key: v.currentKeyDisplay })}
+              text={strings.songs.saveYourKeyShort}
             >
               <StarIcon size={18} />
             </IconToolButton>

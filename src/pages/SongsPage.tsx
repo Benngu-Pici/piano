@@ -24,7 +24,6 @@ import {
   TrashIcon,
 } from '@/ui';
 import { cn } from '@/ui/cn';
-import { TODO_PAGE_STRINGS } from './pageUtils';
 
 const FIELD_CLASSES = cn(
   'w-full min-h-11 rounded-md border border-border-strong bg-surface px-3.5 py-2.5 text-base text-fg',
@@ -181,7 +180,7 @@ function EditorProblems({
                 onClick={() => {
                   if (textareaRef.current) focusTextareaLine(textareaRef.current, e.line);
                 }}
-                aria-label={`${t(TODO_PAGE_STRINGS.goToLine, { line: e.line })}: ${e.message}`}
+                aria-label={`${t(strings.songs.goToLine, { line: e.line })}: ${e.message}`}
                 className={cn(
                   'text-left underline decoration-wrong-border underline-offset-4 cursor-pointer',
                   'hover:decoration-current rounded-sm',
@@ -238,7 +237,7 @@ function SongEditor({ lib }: { lib: SongLibraryApi }) {
             disabled={!editor.canSave}
             leftIcon={<CheckIcon size={18} />}
           >
-            {editor.saving ? TODO_PAGE_STRINGS.saving : strings.common.save}
+            {editor.saving ? strings.songs.saving : strings.common.save}
           </Button>
         </>
       }
