@@ -13,7 +13,6 @@ import { HomePage } from './HomePage';
 import { ProgressionQuizPage } from './ProgressionQuizPage';
 import { SongsPage } from './SongsPage';
 import { SongViewPage } from './SongViewPage';
-import { TODO_PAGE_STRINGS } from './pageUtils';
 
 vi.mock('@/io/audio', () => {
   const done = Promise.resolve();
@@ -386,9 +385,9 @@ describe('SongsPage', () => {
       target: { value: '{title: Nháp}\n[C]Một' },
     });
     fireEvent.keyDown(document, { key: 'Escape' });
-    let confirm = screen.getByRole('dialog', { name: TODO_PAGE_STRINGS.songs.discardTitle });
+    let confirm = screen.getByRole('dialog', { name: strings.songs.discardTitle });
     fireEvent.click(within(confirm).getByRole('button', { name: strings.common.back }));
-    expect(screen.queryByRole('dialog', { name: TODO_PAGE_STRINGS.songs.discardTitle })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: strings.songs.discardTitle })).toBeNull();
     dialog = screen.getByRole('dialog', { name: strings.songs.addSong });
     expect(
       (within(dialog).getByLabelText(strings.songs.chordproLabel) as HTMLTextAreaElement).value,
@@ -396,10 +395,8 @@ describe('SongsPage', () => {
 
     // Nút X → hỏi; xác nhận bỏ → đóng editor.
     fireEvent.click(within(dialog).getByRole('button', { name: strings.common.close }));
-    confirm = screen.getByRole('dialog', { name: TODO_PAGE_STRINGS.songs.discardTitle });
-    fireEvent.click(
-      within(confirm).getByRole('button', { name: TODO_PAGE_STRINGS.songs.discardConfirm }),
-    );
+    confirm = screen.getByRole('dialog', { name: strings.songs.discardTitle });
+    fireEvent.click(within(confirm).getByRole('button', { name: strings.songs.discardConfirm }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

@@ -57,18 +57,3 @@ export function formatSignedOffset(offset: number): string {
   if (offset < 0) return `−${Math.abs(offset)}`;
   return '0';
 }
-
-/**
- * Chữ tạm cho trang khi `strings.vi.ts` chưa có key (Claude sẽ chuyển vào `strings.songs`).
- * Key đề xuất: `songs.discardTitle`, `songs.discardMessage`, `songs.discardConfirm`,
- * `songs.problemError`, `songs.problemWarning`.
- */
-export const TODO_PAGE_STRINGS = {
-  songs: {
-    discardTitle: 'Bỏ bản nháp?',
-    discardMessage: 'Nội dung bạn vừa nhập chưa được lưu và sẽ mất nếu đóng.',
-    discardConfirm: 'Bỏ bản nháp',
-    problemError: 'Lỗi',
-    problemWarning: 'Cảnh báo',
-  },
-} as const;

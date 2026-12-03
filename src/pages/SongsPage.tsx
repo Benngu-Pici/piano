@@ -25,7 +25,6 @@ import {
   TrashIcon,
 } from '@/ui';
 import { cn } from '@/ui/cn';
-import { TODO_PAGE_STRINGS } from './pageUtils';
 
 const FIELD_CLASSES = cn(
   'w-full min-h-11 rounded-md border border-border-strong bg-surface px-3.5 py-2.5 text-base text-fg',
@@ -187,10 +186,7 @@ function EditorProblems({
                   <CrossIcon size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
                 )}
                 <span className="sr-only">
-                  {isWarning
-                    ? TODO_PAGE_STRINGS.songs.problemWarning
-                    : TODO_PAGE_STRINGS.songs.problemError}
-                  :{' '}
+                  {isWarning ? strings.songs.problemWarning : strings.songs.problemError}:{' '}
                 </span>
                 <button
                   type="button"
@@ -373,7 +369,7 @@ function SongEditor({ lib }: { lib: SongLibraryApi }) {
       <Modal
         open={editor.open && confirmDiscard}
         onClose={keepEditing}
-        title={TODO_PAGE_STRINGS.songs.discardTitle}
+        title={strings.songs.discardTitle}
         size="sm"
         closeLabel={strings.common.close}
         footer={
@@ -382,12 +378,12 @@ function SongEditor({ lib }: { lib: SongLibraryApi }) {
               {strings.common.back}
             </Button>
             <Button variant="danger" onClick={discard} leftIcon={<TrashIcon size={18} />}>
-              {TODO_PAGE_STRINGS.songs.discardConfirm}
+              {strings.songs.discardConfirm}
             </Button>
           </>
         }
       >
-        <p className="text-body text-fg">{TODO_PAGE_STRINGS.songs.discardMessage}</p>
+        <p className="text-body text-fg">{strings.songs.discardMessage}</p>
       </Modal>
     </>
   );
