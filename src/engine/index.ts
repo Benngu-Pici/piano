@@ -66,3 +66,23 @@ export {
 export type { DegreeOptions, DegreeRef, ParsedDegree, RandomKeyOptions } from './degrees';
 export { transpose, transposeChord, transposeKey, transposeNote } from './transpose';
 export type { TransposeOptions } from './transpose';
+export {
+  detectKey,
+  isNoChord,
+  parseChordPro,
+  renderChordLabel,
+  songChords,
+  songKey,
+} from './chordpro';
+export type {
+  ChordLabelMode,
+  LyricSegment,
+  ParsedSong,
+  ParseError,
+  ParseErrorReason,
+  SectionType,
+  SongLine,
+  SongMeta,
+} from './chordpro';
+export { voiceProgression } from './voicing';
+export type { VoiceProgressionOptions } from './voicing';
