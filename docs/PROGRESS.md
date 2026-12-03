@@ -15,3 +15,11 @@
 - AG JOB-001 (T-030): design system "Night Studio" (Plus Jakarta Sans + Be Vietnam Pro), 12 component, PianoKeyboard SVG, ChordDisplay, gallery. Lần 1 lỗi do ag.ps1 thiếu BOM (PowerShell 5.1) — đã sửa. Merge ag/ui → main.
 - Rủi ro: chưa test MIDI thật; sample piano cần mạng lần đầu.
 - Tiếp: feature-dev F1/F2 (đang chạy) → T-053 router → JOB-002 style trang Drill/Ear/Device.
+
+## 2026-12-03 — S2 (MVP F1 + F2 xong)
+- feature-dev T-050..T-052, T-054: Dexie (attempts/sessions/practiceLog/settings/songs), settings store, F1 Chord Drill (chấm theo câu, đúng ngay lần đầu mới tính), F2 Nghe bậc (cadence khi đổi tone, trả lời 1–7 hoặc MIDI).
+- claude T-053: router + AppShell; DeviceCheck nối settings store.
+- AG JOB-002 (T-031): AppShell, HomePage, ChordDrillPage, EarDegreePage, DeviceCheckPage. Lần 1 hết 30 phút trước khi commit → chạy lại prompt ngắn → done.
+- QA T-091, T-092: Playwright 21 pass; độ trễ bấm phím → hiện kết quả ~2 ms. BUG-005..008 fixed; BUG-009..013 (a11y/phím tắt/chữ hard-code) → JOB-003.
+- verify: 290 unit test, build OK.
+- Rủi ro: chưa test MIDI thật (cần người dùng cắm đàn — T-061).
