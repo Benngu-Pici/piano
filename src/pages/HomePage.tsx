@@ -90,7 +90,7 @@ export function HomePage() {
             {strings.melody.title}
           </Link>
           <Link className="py-2 text-primary-text underline" to="/lessons">
-            Giáo trình piano
+            {strings.nav.lessons}
           </Link>
           <Link className="py-2 text-primary-text underline" to="/checkpoint">
             {strings.checkpoint.title}
