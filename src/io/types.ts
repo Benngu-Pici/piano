@@ -1,5 +1,5 @@
 /** Nguồn phát sinh event nốt. */
-export type NoteSource = 'midi' | 'keyboard' | 'pointer';
+export type NoteSource = 'midi' | 'keyboard' | 'pointer' | 'mic';
 
 /**
  * Event nốt đi qua bus (MIDI thật, bàn phím máy tính, bấm chuột trên phím ảo).

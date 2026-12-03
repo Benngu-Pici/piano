@@ -1,4 +1,5 @@
 import type { SplendidGrandPiano } from 'smplr';
+import { cutAppAudio, markAppAudio } from './appAudioActivity';
 import { cadenceVoicings, parseTonicPc, type Mode } from './cadence';
 
 export type AudioStatus = 'idle' | 'loading' | 'ready' | 'fallback';
@@ -32,6 +33,9 @@ export interface CadenceKey {
 }
 
 type Stopper = () => void;
+
+/** Đuôi nhả phím ước lượng (giây) cộng vào khoảng "app đang phát" cho micro. */
+const RELEASE_SEC = 0.3;
 
 const SAMPLE_VOLUME = 100; // thang 0–127 của smplr; âm lượng tổng chỉnh bằng master gain
 
@@ -172,8 +176,21 @@ function voice(note: number, velocity: number, time: number, duration: number): 
   return oscVoice(note, velocity, time, duration);
 }
 
-function track(stoppers: Stopper[], endTime: number): { stop: Stopper } {
+/** Đổi AudioContext time (giây) sang performance.now() (ms), tính cả độ trễ ra loa. */
+function ctxTimeToPerfMs(c: AudioContext, t: number): number {
+  const outLatency = Number(c.outputLatency) || 0;
+  return performance.now() + (t - c.currentTime + outLatency) * 1000;
+}
+
+/** Báo cho micro biết app đang phát trong [startTime, endTime] (AudioContext time). */
+function markBusy(startTime: number, endTime: number) {
   const c = getAudioContext();
+  markAppAudio(ctxTimeToPerfMs(c, startTime), ctxTimeToPerfMs(c, endTime + RELEASE_SEC));
+}
+
+function track(stoppers: Stopper[], endTime: number, startTime?: number): { stop: Stopper } {
+  const c = getAudioContext();
+  markBusy(startTime ?? c.currentTime, endTime);
   const group = {
     stop: () => {
       for (const s of stoppers) s();
@@ -199,7 +216,7 @@ export function playChord(notes: number[], durationSec = 1.5, opts: PlayOptions 
   const time = opts.time ?? c.currentTime + 0.01;
   const vel = opts.velocity ?? 80;
   const stoppers = notes.map((n) => voice(n, vel, time, durationSec));
-  return track(stoppers, time + durationSec).stop;
+  return track(stoppers, time + durationSec, time).stop;
 }
 
 /**
@@ -243,7 +260,7 @@ export function playSequence(
       }
     });
     const end = start + chords.length * chordSec;
-    stopGroup = track(stoppers, end).stop;
+    stopGroup = track(stoppers, end, start).stop;
     resolveStarted(start);
     timers.push(setTimeout(resolveDone, Math.max(0, (end - c.currentTime) * 1000)));
   });
@@ -282,6 +299,7 @@ export function stopAll(): void {
   for (const s of [...activeSequences]) s.stop();
   for (const g of [...activeGroups]) g.stop();
   piano?.stop();
+  cutAppAudio();
 }
 
 /** Âm lượng tổng 0..1 (áp cho piano, oscillator dự phòng và metronome). */

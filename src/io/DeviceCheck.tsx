@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { strings, t } from '@/content';
 import {
   ensureAudio,
@@ -21,10 +21,68 @@ import {
 } from './keyboardFallback';
 import { createMetronome, type Metronome } from './metronome';
 import { midiStats, type MidiInputInfo, type MidiStatus } from './midiInput';
+import {
+  calibrateTuning,
+  getMicState,
+  measureNoiseFloor,
+  startMic,
+  stopMic,
+  subscribeMicState,
+  type MicOptions,
+  type MicStatus,
+} from './mic/micInput';
 import { midiToLabel } from './noteName';
 import { useMidiInput } from './useMidiInput';
 
 const D = strings.device;
+
+/**
+ * TODO(content-curator): chuyển các chuỗi này vào strings.vi.ts → strings.device.* rồi xóa hằng
+ * này (io không sở hữu src/content).
+ */
+const TODO_IO_STRINGS = {
+  micSection: 'Micro (đàn cơ / organ)',
+  micOn: 'Bật micro',
+  micOff: 'Tắt micro',
+  micStatusIdle: 'Micro đang tắt',
+  micStatusRequesting: 'Đang xin quyền dùng micro…',
+  micStatusRunning: 'Đang nghe qua micro',
+  micStatusDenied: 'Quyền micro bị từ chối',
+  micStatusUnsupported: 'Trình duyệt không hỗ trợ micro',
+  micStatusError: 'Lỗi micro: {error}',
+  micHearing: 'Đang nghe: {note} ({cents} cent)',
+  micNothing: 'Chưa nghe thấy nốt nào',
+  micLevel: 'Mức âm: {db} dB',
+  micSuppressed: 'Tạm ngừng nghe khi app đang phát tiếng',
+  micMeasureNoise: 'Đo nhiễu',
+  micMeasuringNoise: 'Giữ yên lặng 1 giây…',
+  micNoiseResult: 'Nhiễu nền: {db} dB',
+  micCalibrate: 'Chỉnh dây chuẩn',
+  micCalibrating: 'Đánh vài nốt đơn trong 2 giây…',
+  micTuningResult: 'Đàn lệch {cents} cent so với chuẩn A440',
+  micTuningFailed: 'Chưa nghe rõ nốt nào, hãy thử lại và đánh to hơn',
+  micHeadphoneTip: 'Nên dùng tai nghe để micro không nghe nhầm tiếng loa',
+} as const;
+const M = TODO_IO_STRINGS;
+
+function micStatusText(status: MicStatus, error: string | null): string {
+  switch (status) {
+    case 'idle':
+      return M.micStatusIdle;
+    case 'requesting':
+      return M.micStatusRequesting;
+    case 'running':
+      return M.micStatusRunning;
+    case 'denied':
+      return M.micStatusDenied;
+    case 'unsupported':
+      return M.micStatusUnsupported;
+    case 'error':
+      return t(M.micStatusError, { error: error ?? '' });
+  }
+}
+
+const toDb = (rms: number) => (20 * Math.log10(Math.max(rms, 1e-9))).toFixed(0);
 const C = strings.common;
 
 const METRO_BPM = 80;
@@ -68,12 +126,107 @@ export interface DeviceCheckRawProps {
    */
   keyboardFallback?: boolean;
   onKeyboardFallbackChange?: (on: boolean) => void;
+  /** Tùy chọn micro đã lưu (tuningCents, noiseFloor…) — settings store truyền vào. */
+  micOptions?: MicOptions;
+  /** Báo kết quả "Đo nhiễu" để caller lưu (RMS tuyến tính). */
+  onMicNoiseFloor?: (noiseFloor: number) => void;
+  /** Báo kết quả "Chỉnh dây chuẩn" để caller lưu (cent so với A440). */
+  onMicTuning?: (tuningCents: number) => void;
+}
+
+function MicSection({
+  micOptions,
+  onMicNoiseFloor,
+  onMicTuning,
+}: Pick<DeviceCheckRawProps, 'micOptions' | 'onMicNoiseFloor' | 'onMicTuning'>) {
+  const mic = useSyncExternalStore(subscribeMicState, getMicState);
+  const [result, setResult] = useState<string>('');
+  const running = mic.status === 'running';
+
+  useEffect(() => () => stopMic(), []);
+
+  const toggle = () => {
+    if (running) stopMic();
+    else void startMic(micOptions);
+  };
+  const noise = () => {
+    setResult(M.micMeasuringNoise);
+    measureNoiseFloor().then(
+      (v) => {
+        setResult(t(M.micNoiseResult, { db: toDb(v) }));
+        onMicNoiseFloor?.(v);
+      },
+      () => setResult(''),
+    );
+  };
+  const tune = () => {
+    setResult(M.micCalibrating);
+    calibrateTuning().then(
+      (r) => {
+        if (!r) {
+          setResult(M.micTuningFailed);
+          return;
+        }
+        setResult(t(M.micTuningResult, { cents: r.cents.toFixed(1) }));
+        onMicTuning?.(r.cents);
+      },
+      () => setResult(''),
+    );
+  };
+
+  const hearing =
+    mic.pitchNote !== null && mic.cents !== null
+      ? t(M.micHearing, {
+          note: midiToLabel(mic.pitchNote),
+          cents: `${mic.cents >= 0 ? '+' : ''}${mic.cents.toFixed(0)}`,
+        })
+      : M.micNothing;
+
+  return (
+    <>
+      <h3>{M.micSection}</h3>
+      <p>
+        {D.status}: {micStatusText(mic.status, mic.error)}
+      </p>
+      <button type="button" onClick={toggle} disabled={mic.status === 'requesting'}>
+        {running ? M.micOff : M.micOn}
+      </button>
+      {running && (
+        <>
+          <p>
+            {hearing}
+            {mic.note !== null && ` — noteon ${midiToLabel(mic.note)}`}
+            <br />
+            {t(M.micLevel, { db: toDb(mic.level) })}{' '}
+            <meter min={-80} max={0} value={Math.max(-80, mic.levelDb)} />
+            {mic.suppressed && (
+              <>
+                <br />
+                {M.micSuppressed}
+              </>
+            )}
+          </p>
+          <button type="button" onClick={noise} disabled={mic.calibrating !== null}>
+            {M.micMeasureNoise}
+          </button>{' '}
+          <button type="button" onClick={tune} disabled={mic.calibrating !== null}>
+            {M.micCalibrate}
+          </button>{' '}
+          <span>{result}</span>
+        </>
+      )}
+      <p>{M.micHeadphoneTip}</p>
+    </>
+  );
 }
 
 /** Màn hình kiểm tra thiết bị — bản thô, không style (AG-Designer làm sau). */
 export function DeviceCheckRaw({
   keyboardFallback,
   onKeyboardFallbackChange,
+  micOptions,
+  onMicNoiseFloor,
+  onMicTuning,
 }: DeviceCheckRawProps = {}) {
   const midi = useMidiInput();
   const [audioStatus, setAudioStatus] = useState<AudioStatus>(getAudioStatus());
@@ -94,6 +247,8 @@ export function DeviceCheckRaw({
     if (!playThrough) return;
     const stops = new Map<number, () => void>();
     const unsub = midiBus.subscribe((e) => {
+      // Không phát lại nốt nghe từ micro (tiếng đàn thật đã kêu; phát lại sẽ tự tắt micro).
+      if (e.source === 'mic') return;
       if (e.type === 'sustain' && !e.value) {
         const held = new Set(heldNotes.getHeld());
         for (const [n, stop] of stops) {
@@ -277,6 +432,12 @@ export function DeviceCheckRaw({
           {C.stop}
         </button>
       </div>
+
+      <MicSection
+        micOptions={micOptions}
+        onMicNoiseFloor={onMicNoiseFloor}
+        onMicTuning={onMicTuning}
+      />
     </section>
   );
 }

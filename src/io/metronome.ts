@@ -1,4 +1,5 @@
 import { getAudioContext, getMasterOutput } from './audio';
+import { markAppAudio } from './appAudioActivity';
 
 export type TickLevel = 'accent' | 'beat' | 'sub';
 
@@ -82,6 +83,10 @@ function defaultClick(time: number, level: TickLevel) {
   osc.connect(g).connect(getMasterOutput());
   osc.start(time);
   osc.stop(time + 0.06);
+  // Micro không chấm tiếng click (khoảng tắt mặc định của appAudioActivity áp sau click).
+  const outLatency = Number(c.outputLatency) || 0;
+  const startMs = performance.now() + (time - c.currentTime + outLatency) * 1000;
+  markAppAudio(startMs, startMs + 60);
 }
 
 const WORKER_SRC = `let id=null;onmessage=(e)=>{if(e.data&&e.data.cmd==='start'){clearInterval(id);id=setInterval(()=>postMessage(0),e.data.ms);}else{clearInterval(id);id=null;}};`;
