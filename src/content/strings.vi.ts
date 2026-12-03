@@ -465,6 +465,11 @@ export const strings = {
     labelModeName: 'Tên hợp âm',
     labelModeDegree: 'Bậc (1–7)',
     labelModeRoman: 'Số La Mã',
+    discardTitle: 'Bỏ bản nháp?',
+    discardMessage: 'Nội dung bạn vừa nhập chưa được lưu và sẽ mất nếu đóng.',
+    discardConfirm: 'Bỏ bản nháp',
+    problemError: 'Lỗi',
+    problemWarning: 'Cảnh báo',
     sections: {
       verse: 'Phiên khúc',
       chorus: 'Điệp khúc',
