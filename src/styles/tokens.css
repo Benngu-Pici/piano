@@ -1,0 +1,227 @@
+/*
+ * PianoEar Design Tokens (Tailwind CSS v4)
+ * Dark mode mặc định qua class `.dark` trên `<html>`, hỗ trợ đầy đủ Light mode.
+ * Chi tiết quyết định thiết kế xem trong `docs/DESIGN_SYSTEM.md`.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces & Ink — Light mode (Warm acoustic paper, tránh nền trắng gắt) */
+  --pe-bg: #f6f5f1;
+  --pe-surface: #ffffff;
+  --pe-surface-elevated: #efece5;
+  --pe-surface-muted: #eae7df;
+  --pe-fg: #0f172a;
+  --pe-fg-muted: #475569;
+  --pe-fg-subtle: #64748b;
+  --pe-border: #d8d4c9;
+  --pe-border-strong: #b8b2a3;
+  --pe-scrim: rgba(15, 23, 42, 0.56);
+
+  /* Brand — Studio Violet */
+  --pe-primary: #6d28d9;
+  --pe-primary-hover: #5b21b6;
+  --pe-primary-fg: #ffffff;
+  --pe-primary-text: #5b21b6;
+  --pe-primary-soft: #ede9fe;
+  --pe-primary-border: #c4b5fd;
+  --pe-ring: #6d28d9;
+
+  /* Semantic Status — luôn đi kèm icon/chữ (WCAG AA/AAA) */
+  --pe-correct: #16a34a;
+  --pe-correct-fg: #ffffff;
+  --pe-correct-text: #15803d;
+  --pe-correct-soft: #dcfce7;
+  --pe-correct-border: #86efac;
+
+  --pe-wrong: #dc2626;
+  --pe-wrong-fg: #ffffff;
+  --pe-wrong-text: #b91c1c;
+  --pe-wrong-soft: #fee2e2;
+  --pe-wrong-border: #fca5a5;
+
+  --pe-hint: #d97706;
+  --pe-hint-fg: #ffffff;
+  --pe-hint-text: #b45309;
+  --pe-hint-soft: #fef3c7;
+  --pe-hint-border: #fcd34d;
+
+  --pe-active: #0284c7;
+  --pe-active-fg: #ffffff;
+  --pe-active-text: #0369a1;
+  --pe-active-soft: #e0f2fe;
+  --pe-active-border: #7dd3fc;
+
+  /* Piano keyboard */
+  --pe-key-white: #ffffff;
+  --pe-key-white-hover: #f1f5f9;
+  --pe-key-white-border: #cbd5e1;
+  --pe-key-white-label: #475569;
+  --pe-key-black: #1e293b;
+  --pe-key-black-hover: #334155;
+  --pe-key-black-border: #0f172a;
+  --pe-key-black-label: #e2e8f0;
+  --pe-key-bed: #d8d4c9;
+  --pe-key-middle-c: #6d28d9;
+
+  /* Shadows */
+  --pe-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --pe-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --pe-shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.14);
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Surfaces & Ink — Dark mode mặc định (Night Studio Slate) */
+  --pe-bg: #0b1120;
+  --pe-surface: #131c31;
+  --pe-surface-elevated: #1b2742;
+  --pe-surface-muted: #172038;
+  --pe-fg: #f8fafc;
+  --pe-fg-muted: #94a3b8;
+  --pe-fg-subtle: #64748b;
+  --pe-border: #24324d;
+  --pe-border-strong: #36496e;
+  --pe-scrim: rgba(2, 6, 23, 0.78);
+
+  /* Brand — Studio Violet */
+  --pe-primary: #7c3aed;
+  --pe-primary-hover: #6d28d9;
+  --pe-primary-fg: #ffffff;
+  --pe-primary-text: #c4b5fd;
+  --pe-primary-soft: rgba(124, 58, 237, 0.18);
+  --pe-primary-border: rgba(167, 139, 250, 0.42);
+  --pe-ring: #a78bfa;
+
+  /* Semantic Status */
+  --pe-correct: #22c55e;
+  --pe-correct-fg: #052e16;
+  --pe-correct-text: #4ade80;
+  --pe-correct-soft: rgba(34, 197, 94, 0.16);
+  --pe-correct-border: rgba(74, 222, 128, 0.45);
+
+  --pe-wrong: #ef4444;
+  --pe-wrong-fg: #ffffff;
+  --pe-wrong-text: #fca5a5;
+  --pe-wrong-soft: rgba(239, 68, 68, 0.16);
+  --pe-wrong-border: rgba(248, 113, 113, 0.45);
+
+  --pe-hint: #f59e0b;
+  --pe-hint-fg: #1c1917;
+  --pe-hint-text: #fcd34d;
+  --pe-hint-soft: rgba(245, 158, 11, 0.18);
+  --pe-hint-border: rgba(251, 191, 36, 0.45);
+
+  --pe-active: #38bdf8;
+  --pe-active-fg: #082f49;
+  --pe-active-text: #7dd3fc;
+  --pe-active-soft: rgba(56, 189, 248, 0.16);
+  --pe-active-border: rgba(56, 189, 248, 0.45);
+
+  /* Piano keyboard */
+  --pe-key-white: #f1f5f9;
+  --pe-key-white-hover: #e2e8f0;
+  --pe-key-white-border: #94a3b8;
+  --pe-key-white-label: #334155;
+  --pe-key-black: #0f172a;
+  --pe-key-black-hover: #1e293b;
+  --pe-key-black-border: #334155;
+  --pe-key-black-label: #e2e8f0;
+  --pe-key-bed: #070c18;
+  --pe-key-middle-c: #a78bfa;
+
+  /* Shadows */
+  --pe-shadow-sm: 0 1px 2px rgba(2, 6, 23, 0.35);
+  --pe-shadow-md: 0 6px 18px rgba(2, 6, 23, 0.45);
+  --pe-shadow-lg: 0 16px 40px rgba(2, 6, 23, 0.6);
+}
+
+@theme inline {
+  /* Fonts */
+  --font-display: 'Plus Jakarta Sans', 'Segoe UI Symbol', 'Noto Sans Symbols 2', system-ui, sans-serif;
+  --font-sans: 'Be Vietnam Pro', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Colors */
+  --color-bg: var(--pe-bg);
+  --color-surface: var(--pe-surface);
+  --color-surface-elevated: var(--pe-surface-elevated);
+  --color-surface-muted: var(--pe-surface-muted);
+  --color-fg: var(--pe-fg);
+  --color-fg-muted: var(--pe-fg-muted);
+  --color-fg-subtle: var(--pe-fg-subtle);
+  --color-border: var(--pe-border);
+  --color-border-strong: var(--pe-border-strong);
+  --color-scrim: var(--pe-scrim);
+
+  --color-primary: var(--pe-primary);
+  --color-primary-hover: var(--pe-primary-hover);
+  --color-primary-fg: var(--pe-primary-fg);
+  --color-primary-text: var(--pe-primary-text);
+  --color-primary-soft: var(--pe-primary-soft);
+  --color-primary-border: var(--pe-primary-border);
+  --color-ring: var(--pe-ring);
+
+  --color-correct: var(--pe-correct);
+  --color-correct-fg: var(--pe-correct-fg);
+  --color-correct-text: var(--pe-correct-text);
+  --color-correct-soft: var(--pe-correct-soft);
+  --color-correct-border: var(--pe-correct-border);
+
+  --color-wrong: var(--pe-wrong);
+  --color-wrong-fg: var(--pe-wrong-fg);
+  --color-wrong-text: var(--pe-wrong-text);
+  --color-wrong-soft: var(--pe-wrong-soft);
+  --color-wrong-border: var(--pe-wrong-border);
+
+  --color-hint: var(--pe-hint);
+  --color-hint-fg: var(--pe-hint-fg);
+  --color-hint-text: var(--pe-hint-text);
+  --color-hint-soft: var(--pe-hint-soft);
+  --color-hint-border: var(--pe-hint-border);
+
+  --color-active: var(--pe-active);
+  --color-active-fg: var(--pe-active-fg);
+  --color-active-text: var(--pe-active-text);
+  --color-active-soft: var(--pe-active-soft);
+  --color-active-border: var(--pe-active-border);
+
+  /* Type scale — tối ưu đọc từ xa 60–80 cm */
+  --text-display: clamp(4.5rem, 8.5vw, 7.5rem);
+  --text-display--line-height: 1;
+  --text-display--letter-spacing: -0.03em;
+
+  --text-subtitle: clamp(1.375rem, 2.2vw, 1.875rem);
+  --text-subtitle--line-height: 1.25;
+
+  --text-heading: clamp(1.5rem, 2vw, 2rem);
+  --text-heading--line-height: 1.25;
+  --text-heading--letter-spacing: -0.02em;
+
+  --text-body: 1.125rem;
+  --text-body--line-height: 1.55;
+
+  --text-ui-sm: 0.9375rem;
+  --text-ui-sm--line-height: 1.45;
+
+  --text-ui-xs: 0.8125rem;
+  --text-ui-xs--line-height: 1.35;
+
+  /* Radius */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+
+  /* Shadows */
+  --shadow-sm: var(--pe-shadow-sm);
+  --shadow-md: var(--pe-shadow-md);
+  --shadow-lg: var(--pe-shadow-lg);
+
+  /* Motion — phản hồi tức thì ≤ 150ms */
+  --duration-instant: 80ms;
+  --duration-fast: 120ms;
+  --duration-normal: 150ms;
+}
