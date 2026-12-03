@@ -29,7 +29,7 @@ export function App() {
   useEffect(() => bindSettingsEffects(), []);
 
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
       <Suspense fallback={<p className="p-8">{strings.common.loading}</p>}>
         <Routes>
           {/* Gallery tự dựng AppShell khi preview → để ngoài shell tránh 2 sidebar. */}
