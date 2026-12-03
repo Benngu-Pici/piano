@@ -9,6 +9,7 @@ import { ChordDrillPage } from './ChordDrillPage';
 import { DeviceCheckPage } from './DeviceCheckPage';
 import { EarDegreePage } from './EarDegreePage';
 import { HomePage } from './HomePage';
+import { ProgressionQuizPage } from './ProgressionQuizPage';
 
 vi.mock('@/io/audio', () => {
   const done = Promise.resolve();
@@ -221,5 +222,46 @@ describe('DeviceCheckPage', () => {
     expect(container.querySelectorAll('[data-midi]').length).toBe(76);
     expect(screen.getByText(strings.device.testChord)).not.toBeNull();
     expect(screen.getByText(strings.device.cadenceMajor)).not.toBeNull();
+  });
+});
+
+describe('ProgressionQuizPage', () => {
+  it('renders setup with named groups, no <main>, and shows option cards + focus on start', () => {
+    const { container } = render(
+      <MemoryRouter future={ROUTER_FUTURE}>
+        <ProgressionQuizPage />
+      </MemoryRouter>,
+    );
+
+    // BUG-008: trang không tự render <main> (AppShell đã có)
+    expect(container.querySelector('main')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: strings.quiz.title })).not.toBeNull();
+
+    // BUG-009: fieldset có <legend> con trực tiếp → group có tên
+    expect(screen.getByRole('group', { name: strings.quiz.progressionsLabel })).not.toBeNull();
+    expect(screen.getByRole('group', { name: strings.quiz.keysPool })).not.toBeNull();
+    expect(screen.getByRole('group', { name: strings.quiz.questionCount })).not.toBeNull();
+    expect(screen.getByRole('group', { name: strings.quiz.choicesCount })).not.toBeNull();
+    expect(screen.getByRole('tab', { name: strings.quiz.answerModes.play })).not.toBeNull();
+    expect(screen.getByRole('switch', { name: strings.quiz.playBassToggle })).not.toBeNull();
+
+    // Chip tone có aria-pressed
+    const keyGroup = screen.getByRole('group', { name: strings.quiz.keysPool });
+    expect(keyGroup.querySelectorAll('button[aria-pressed]').length).toBeGreaterThanOrEqual(12);
+
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(strings.common.start) }));
+    expect(screen.queryByRole('group', { name: strings.quiz.keysPool })).toBeNull();
+
+    const practiceRegion = screen.getByRole('region', { name: strings.quiz.title });
+    expect(document.activeElement).toBe(practiceRegion);
+
+    const options = screen.getByRole('group', { name: strings.quiz.answerModes.choice });
+    expect(options.querySelectorAll('button').length).toBe(4);
+
+    fireEvent.keyDown(window, { code: 'Digit1' });
+    expect(screen.getByTestId('quiz-reveal').textContent).toMatch(/Ở tone/);
+
+    fireEvent.keyDown(window, { code: 'Escape' });
+    expect(screen.getByRole('group', { name: strings.quiz.keysPool })).not.toBeNull();
   });
 });

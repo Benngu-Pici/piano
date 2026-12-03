@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { strings } from '@/content';
 import { AppShell } from '@/pages/AppShell';
 import { HomePage } from '@/pages/HomePage';
@@ -14,6 +14,9 @@ const EarDegreePage = lazy(() =>
 const DeviceCheckPage = lazy(() =>
   import('@/pages/DeviceCheckPage').then((m) => ({ default: m.DeviceCheckPage })),
 );
+const ProgressionQuizPage = lazy(() =>
+  import('@/pages/ProgressionQuizPage').then((m) => ({ default: m.ProgressionQuizPage })),
+);
 const UiGalleryPage = lazy(() =>
   import('@/pages/UiGalleryPage').then((m) => ({ default: m.UiGalleryPage })),
 );
@@ -23,17 +26,27 @@ export function App() {
 
   return (
     <BrowserRouter>
-      <AppShell>
-        <Suspense fallback={<p className="p-8">{strings.common.loading}</p>}>
-          <Routes>
+      <Suspense fallback={<p className="p-8">{strings.common.loading}</p>}>
+        <Routes>
+          {/* Gallery tự dựng AppShell khi preview → để ngoài shell tránh 2 sidebar. */}
+          <Route path="/ui" element={<UiGalleryPage />} />
+          <Route
+            element={
+              <AppShell>
+                <Suspense fallback={<p className="p-8">{strings.common.loading}</p>}>
+                  <Outlet />
+                </Suspense>
+              </AppShell>
+            }
+          >
             <Route path="/" element={<HomePage />} />
             <Route path="/drill" element={<ChordDrillPage />} />
             <Route path="/ear" element={<EarDegreePage />} />
+            <Route path="/quiz" element={<ProgressionQuizPage />} />
             <Route path="/device" element={<DeviceCheckPage />} />
-            <Route path="/ui" element={<UiGalleryPage />} />
-          </Routes>
-        </Suspense>
-      </AppShell>
+          </Route>
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

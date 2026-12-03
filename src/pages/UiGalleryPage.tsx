@@ -38,9 +38,10 @@ import { ChordDrillPage } from './ChordDrillPage';
 import { DeviceCheckPage } from './DeviceCheckPage';
 import { EarDegreePage } from './EarDegreePage';
 import { HomePage } from './HomePage';
+import { ProgressionQuizPage } from './ProgressionQuizPage';
 
 type KeyboardSizeKey = '61' | '76' | '88';
-type PreviewTarget = 'gallery' | 'home' | 'drill' | 'ear' | 'device';
+type PreviewTarget = 'gallery' | 'home' | 'drill' | 'ear' | 'quiz' | 'device';
 
 const KEYBOARD_SIZE_TABS = [
   { value: '61', label: strings.piano.size61 },
@@ -66,6 +67,7 @@ const PREVIEW_TABS: readonly { value: PreviewTarget; label: string }[] = [
   { value: 'home', label: strings.nav.home },
   { value: 'drill', label: strings.nav.drill },
   { value: 'ear', label: strings.nav.ear },
+  { value: 'quiz', label: strings.nav.quiz },
   { value: 'device', label: strings.nav.device },
 ];
 
@@ -209,7 +211,8 @@ function formatDemoChordSymbol(symbol: string): string {
 }
 
 function parsePreview(raw: string | null): PreviewTarget {
-  if (raw === 'home' || raw === 'drill' || raw === 'ear' || raw === 'device') return raw;
+  if (raw === 'home' || raw === 'drill' || raw === 'ear' || raw === 'quiz' || raw === 'device')
+    return raw;
   return 'gallery';
 }
 
@@ -284,7 +287,9 @@ export function UiGalleryPage() {
           ? '/drill'
           : preview === 'ear'
             ? '/ear'
-            : '/device';
+            : preview === 'quiz'
+              ? '/quiz'
+              : '/device';
 
     const pageElement =
       preview === 'home' ? (
@@ -293,6 +298,8 @@ export function UiGalleryPage() {
         <ChordDrillPage />
       ) : preview === 'ear' ? (
         <EarDegreePage />
+      ) : preview === 'quiz' ? (
+        <ProgressionQuizPage />
       ) : (
         <DeviceCheckPage />
       );
