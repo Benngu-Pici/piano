@@ -7,7 +7,9 @@ import {
   heldNotes,
   optimalNextVoicing,
   RIGHT_HAND_RANGE,
+  rightHandFloor,
   rightHandPitchClasses,
+  rightHandRangeAfter,
   splitHands,
   voiceLeadingCost,
 } from './voiceLeading';
@@ -143,6 +145,31 @@ describe('splitHands', () => {
     expect(splitHands([55, 59, 62], { splitPoint: 50 })).toEqual({ left: [], right: [55, 59, 62] });
     expect(splitHands([])).toEqual({ left: [], right: [] });
   });
+
+  it('keeps a close right hand that dips just below C4 (BUG-019)', () => {
+    expect(splitHands([59, 62, 67])).toEqual({ left: [], right: [59, 62, 67] }); // B3 D4 G4
+    expect(splitHands([57, 60, 64])).toEqual({ left: [], right: [57, 60, 64] }); // A3 C4 E4
+    expect(splitHands([55, 60, 64, 67])).toEqual({ left: [], right: [55, 60, 64, 67] }); // gap 5
+    expect(splitHands([53, 60, 64, 67])).toEqual({ left: [53], right: [60, 64, 67] }); // gap 7
+    expect(splitHands([54, 57, 60])).toEqual({ left: [54], right: [57, 60] }); // below G3
+  });
+
+  it('follows the previous right hand down', () => {
+    expect(rightHandFloor()).toBe(55);
+    expect(rightHandFloor({ prevRight: [57, 60, 65] })).toBe(52);
+    expect(rightHandFloor({ prevRight: [64, 67, 72] })).toBe(55);
+    expect(splitHands([54, 57, 60], { prevRight: [57, 60, 65] })).toEqual({
+      left: [],
+      right: [54, 57, 60],
+    });
+    expect(splitHands([31, 59, 62, 67], { prevRight: [60, 64, 67] })).toEqual({
+      left: [31],
+      right: [59, 62, 67],
+    });
+    expect(rightHandRangeAfter([60, 64, 67])).toEqual([55, 84]);
+    expect(rightHandRangeAfter([72, 76, 79])).toEqual([55, 91]);
+    expect(rightHandRangeAfter([])).toEqual([55, 84]);
+  });
 });
 
 describe('gradeVoiceLeading', () => {
@@ -169,9 +196,44 @@ describe('gradeVoiceLeading', () => {
     // D4 G4 B4 costs 9 while B3 D4 G4 (optimal, range follows the hand) costs 3 → 'ok'.
     const ok = gradeVoiceLeading([60, 64, 67], [62, 67, 71], 'G');
     expect(ok).toMatchObject({ cost: 9, optimalCost: 3, extraMovement: 6, verdict: 'ok' });
-    // B3 played alone below C4 is read as the left hand: right hand D4 G4 → chord still G/B.
-    const low = gradeVoiceLeading([60, 64, 67], [59, 62, 67], 'G');
-    expect(low.chordOk).toBe(true);
+  });
+
+  it('grades a right hand dipping below C4 consistently with the optimum (BUG-019)', () => {
+    // C4 E4 G4 → B3 D4 G4 is itself the optimal G voicing.
+    const g = gradeVoiceLeading([60, 64, 67], [59, 62, 67], 'G');
+    expect(g).toMatchObject({ chordOk: true, cost: 3, optimalCost: 3, extraMovement: 0 });
+    expect(g.verdict).toBe('smooth');
+    // F as A3 C4 F4 → Am as A3 C4 E4: only F→E moves.
+    const am = gradeVoiceLeading([57, 60, 65], [57, 60, 64], 'Am');
+    expect(am).toMatchObject({ chordOk: true, cost: 1, optimalCost: 1, extraMovement: 0 });
+    expect(am.keptCommonTones).toBe(2);
+    expect(am.verdict).toBe('smooth');
+    // A real left-hand bass is still split off: C2 + C4 E4 G4 → G1 + B3 D4 G4.
+    const bass = gradeVoiceLeading([36, 60, 64, 67], [31, 59, 62, 67], 'G');
+    expect(bass).toMatchObject({ chordOk: true, cost: 3, optimalCost: 3, extraMovement: 0 });
+    expect(bass.verdict).toBe('smooth');
+  });
+
+  it('never compares against a voicing that would be read as left hand', () => {
+    const prevs = [
+      [60, 64, 67],
+      [57, 60, 65],
+      [59, 62, 67],
+      [64, 67, 72],
+      [55, 60, 64],
+    ];
+    const syms = ['C', 'G', 'Am', 'F', 'Dm7', 'G7', 'Esus4', 'Cadd9', 'E7', 'Bdim', 'Csus2'];
+    for (const prev of prevs) {
+      for (const sym of syms) {
+        const g = gradeVoiceLeading(prev, prev, sym);
+        // Recompute the optimum the same way and check it splits as one right hand.
+        const range = rightHandRangeAfter(prev);
+        const best = optimalNextVoicing(prev, sym, range);
+        const split = splitHands(best, { prevRight: prev });
+        if (split.left.length === 0) expect(g.optimalCost).toBe(voiceLeadingCost(prev, best));
+        else expect(g.optimalCost).toBeGreaterThanOrEqual(voiceLeadingCost(prev, best));
+      }
+    }
   });
 
   it('compares with the optimal move (Am → F)', () => {

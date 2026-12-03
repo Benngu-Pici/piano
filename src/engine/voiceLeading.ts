@@ -111,12 +111,23 @@ export function optimalNextVoicing(
   chordSymbol: string,
   range: readonly [number, number] = RIGHT_HAND_RANGE,
 ): number[] {
+  return bestVoicing(fromMidi, chordSymbol, range, () => true);
+}
+
+/** {@link optimalNextVoicing} restricted to voicings accepted by `accept`. */
+function bestVoicing(
+  fromMidi: readonly number[],
+  chordSymbol: string,
+  range: readonly [number, number],
+  accept: (v: readonly number[]) => boolean,
+): number[] {
   const pcs = rightHandPitchClasses(chordSymbol);
   const [lo, hi] = range;
   const centre = (lo + hi) / 2;
   let best: number[] | null = null;
   let bestKey: number[] = [];
   for (const v of allVoicings(pcs, lo, hi)) {
+    if (!accept(v)) continue;
     const mean = v.reduce((s, x) => s + x, 0) / v.length;
     const key = [
       fromMidi.length === 0 ? 0 : voiceLeadingCost(fromMidi, v),
@@ -148,32 +159,72 @@ export interface HandSplit {
 }
 
 export interface SplitHandsOptions {
-  /** Notes below this MIDI number belong to the left hand. Default 60 (C4). */
+  /** Anchor of the right hand when there is no context. Default 60 (C4). */
   splitPoint?: number;
+  /**
+   * Right hand of the previous chord (context). When given, the anchor follows it down:
+   * anchor = min(splitPoint, lowest previous right-hand note).
+   */
+  prevRight?: readonly number[];
+}
+
+/** How far (semitones) the right hand may reach below its anchor (a perfect 4th). */
+export const RIGHT_HAND_REACH = 5;
+
+/**
+ * Lowest note the right hand may play: `min(splitPoint, prevRight[0]) − RIGHT_HAND_REACH`
+ * (G3 without context). Shared by {@link splitHands} and the optimal voicing of
+ * {@link gradeVoiceLeading}, so both use the same boundary.
+ */
+export function rightHandFloor(opts: SplitHandsOptions = {}): number {
+  return handAnchor(opts) - RIGHT_HAND_REACH;
+}
+
+function handAnchor(opts: SplitHandsOptions): number {
+  const split = opts.splitPoint ?? 60;
+  const prev = uniqSorted(opts.prevRight ?? []);
+  return Math.min(split, prev[0] ?? split);
 }
 
 /**
- * Separates the hands of a played chord (sorted, de-duplicated):
- * 1. every note below `splitPoint` (default 60 = C4) is left hand;
- * 2. then, while the lowest remaining note lies **more than an octave** (> 12 semitones) below
- *    the next one, it is left hand too (a bass played above C4);
- * 3. if step 1 left no right-hand notes (everything below C4), step 2 alone is applied to all
- *    notes, so a right hand played low is still recognised.
+ * Range searched for the optimal right-hand voicing after `prevRight` (as in
+ * {@link gradeVoiceLeading}): from {@link rightHandFloor} up to max(C6, top of prevRight + 12).
+ */
+export function rightHandRangeAfter(
+  prevRight: readonly number[],
+  opts: Omit<SplitHandsOptions, 'prevRight'> = {},
+): [number, number] {
+  const prev = uniqSorted(prevRight);
+  const top = prev[prev.length - 1];
+  const hi = top === undefined ? RIGHT_HAND_RANGE[1] : Math.max(RIGHT_HAND_RANGE[1], top + 12);
+  return [rightHandFloor({ ...opts, prevRight: prev }), hi];
+}
+
+/**
+ * Separates the hands of a played chord (sorted, de-duplicated). Let anchor =
+ * min(splitPoint (C4), lowest note of `prevRight` if given) and floor = anchor − 5 (a 4th).
+ * Peeling from the bottom, the lowest note goes to the left hand while any holds:
+ * 1. it lies below floor;
+ * 2. it lies **more than an octave** (> 12 semitones) below the next note (a bass above C4);
+ * 3. it lies below anchor and a 5th or more (≥ 7 semitones) below the next note.
+ * So B3–D4–G4 or A3–C4–E4 stay one right hand, while C3 + C4–E4–G4 is split.
+ * If no note reaches the anchor (everything played low), only rule 2 is applied, so a right hand
+ * played low is still recognised. The right hand always keeps at least one note.
  */
 export function splitHands(notes: readonly number[], opts: SplitHandsOptions = {}): HandSplit {
   const all = uniqSorted(notes);
-  const split = opts.splitPoint ?? 60;
-  let left = all.filter((n) => n < split);
-  let right = all.filter((n) => n >= split);
-  if (right.length === 0) {
-    left = [];
-    right = all;
+  const anchor = handAnchor(opts);
+  const floor = anchor - RIGHT_HAND_REACH;
+  const lowOnly = all.every((n) => n < anchor);
+  let i = 0;
+  while (i < all.length - 1) {
+    const n0 = all[i] ?? 0;
+    const gap = (all[i + 1] ?? 0) - n0;
+    const isLeft = lowOnly ? gap > 12 : n0 < floor || gap > 12 || (n0 < anchor && gap >= 7);
+    if (!isLeft) break;
+    i++;
   }
-  while (right.length >= 2 && (right[1] ?? 0) - (right[0] ?? 0) > 12) {
-    left = [...left, right[0] ?? 0];
-    right = right.slice(1);
-  }
-  return { left, right };
+  return { left: all.slice(0, i), right: all.slice(i) };
 }
 
 export type VoiceLeadingVerdict = 'smooth' | 'ok' | 'jumpy';
@@ -195,8 +246,10 @@ export interface VoiceLeadingGrade {
 }
 
 /**
- * Grades how a chord change was played, looking at the right hand only (hands separated by
- * {@link splitHands}). Verdict: 'smooth' when extraMovement ≤ 2 and at least as many common
+ * Grades how a chord change was played, looking at the right hand only. The previous chord is
+ * split by {@link splitHands} without context, the new one with the previous right hand as
+ * context; the optimal voicing is searched in {@link rightHandRangeAfter} among voicings that
+ * {@link splitHands} reads entirely as right hand, so it is always a playable comparison. Verdict: 'smooth' when extraMovement ≤ 2 and at least as many common
  * tones are held as in the optimal voicing; 'ok' when extraMovement ≤ 6; otherwise 'jumpy'.
  * With no previous right hand everything is 0 and the verdict 'smooth'. A wrong chord does not
  * change the verdict — check `chordOk`. Throws on unknown symbols.
@@ -208,7 +261,8 @@ export function gradeVoiceLeading(
   opts: SplitHandsOptions = {},
 ): VoiceLeadingGrade {
   const prev = splitHands(prevPlayed, opts).right;
-  const cur = splitHands(played, opts).right;
+  const ctx: SplitHandsOptions = { ...opts, prevRight: prev };
+  const cur = splitHands(played, ctx).right;
   const chordOk =
     played.length > 0 && matchesTarget(played, { symbol: chordSymbol }, { allowOmit5: true }).ok;
   const rhPcs = rightHandPitchClasses(chordSymbol);
@@ -224,9 +278,12 @@ export function gradeVoiceLeading(
       verdict: 'smooth',
     };
   }
-  const lo = Math.min(RIGHT_HAND_RANGE[0], (prev[0] ?? 60) - 12);
-  const hi = Math.max(RIGHT_HAND_RANGE[1], (prev[prev.length - 1] ?? 72) + 12);
-  const best = optimalNextVoicing(prev, chordSymbol, [lo, hi]);
+  const best = bestVoicing(
+    prev,
+    chordSymbol,
+    rightHandRangeAfter(prev, opts),
+    (v) => splitHands(v, ctx).left.length === 0,
+  );
   const cost = voiceLeadingCost(prev, cur);
   const optimalCost = voiceLeadingCost(prev, best);
   const extraMovement = Math.max(0, cost - optimalCost);

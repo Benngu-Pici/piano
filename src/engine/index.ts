@@ -149,7 +149,10 @@ export {
   heldNotes,
   optimalNextVoicing,
   RIGHT_HAND_RANGE,
+  RIGHT_HAND_REACH,
+  rightHandFloor,
   rightHandPitchClasses,
+  rightHandRangeAfter,
   splitHands,
   voiceLeadingCost,
 } from './voiceLeading';
