@@ -60,6 +60,7 @@ export const strings = {
     difficultyLevels: { 1: 'Dễ', 2: 'Vừa', 3: 'Khó' },
     settings: 'Cài đặt',
     sampleLyricsBadge: 'Lời mẫu',
+    recentHistory: 'Lịch sử gần đây',
   },
 
   feedback: {
@@ -94,6 +95,11 @@ export const strings = {
     expand: 'Mở rộng thanh bên',
     menu: 'Menu',
     skipToContent: 'Bỏ qua tới nội dung',
+    /** Nhãn cho mục điều hướng chưa làm. */
+    comingSoon: 'Sắp có',
+    /** Trạng thái MIDI thu gọn trên thanh điều hướng. */
+    midiConnected: 'MIDI đã nối',
+    midiDisconnected: 'Chưa có MIDI',
   },
 
   theory: {
@@ -323,6 +329,8 @@ export const strings = {
     noLimit: 'Không giới hạn',
     /** Số câu không giới hạn (count = undefined). */
     endless: 'Không giới hạn',
+    /** Phím H (KeyH) trong bàn phím thay đàn ứng với offset 9 = La (A4 ở quãng tám mặc định). */
+    hintDisabledByFallback: 'Phím H đang là nốt La (A4) — bấm nút Gợi ý trên màn hình',
   },
 
   ear: {
@@ -538,6 +546,8 @@ export const strings = {
     soundFallback: 'Không tải được tiếng piano, đang dùng âm thay thế',
     audioLocked: 'Bấm vào trang hoặc nhấn phím bất kỳ để bật âm thanh',
     fallbackKeyboard: 'Dùng bàn phím máy tính thay đàn',
+    keyboardMapTitle: 'Sơ đồ phím máy tính',
+    octaveCurrent: 'Quãng tám hiện tại: C{octave}',
     fallbackHelp: 'A S D F G H J K L ; là phím trắng, W E T Y U O P là phím đen, Z/X đổi quãng tám',
     tipsTitle: 'Mẹo',
     tips: [
