@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 // page.evaluate / addInitScript callbacks run in the browser (tsconfig.node.json has no DOM lib).
 import { expect, test, type ConsoleMessage, type Locator, type Page } from '@playwright/test';
+import { strings, t } from '../../src/content/strings.vi.ts';
 
 /**
  * S4 end-to-end flows (T-093): F3 Đố vòng hòa âm (/quiz) and F4 Kho bài (/songs, /songs/:id),
@@ -230,13 +231,20 @@ test.describe('Đố vòng hòa âm (/quiz)', () => {
 /* ------------------------------------------------------------------ */
 
 const SONG_TITLE = 'QA bài thử nghiệm';
-const BAD_SONG = `{title: ${SONG_TITLE}}\n{key: C}\n\n[C]Một hai [Hx]ba bốn\n[F]Năm sáu [G]bảy tám`;
-const GOOD_SONG = BAD_SONG.replace('[Hx]', '[Am]');
+/** Unknown chord → non-blocking warning (line 4). */
+const WARN_SONG = `{title: ${SONG_TITLE}}
+{key: C}
+
+[C]Một hai [Hx]ba bốn
+[F]Năm sáu [G]bảy tám`;
+/** Unclosed bracket → blocking error (line 4). */
+const BROKEN_SONG = WARN_SONG.replace('[Hx]ba', '[Em ba');
+const GOOD_SONG = WARN_SONG.replace('[Hx]', '[Am]');
 
 const currentKey = (page: Page): Locator => page.getByTestId('song-current-key');
 
 test.describe('Kho bài (/songs)', () => {
-  test('add with a ChordPro error, fix, save, open, transpose, degrees, persist, delete', async ({
+  test('add with a ChordPro warning + error, fix, save, open, transpose, degrees, persist, delete', async ({
     page,
   }) => {
     const errors = collectErrors(page);
@@ -249,11 +257,29 @@ test.describe('Kho bài (/songs)', () => {
     const dialog = page.getByRole('dialog', { name: 'Thêm bài' });
     await expect(dialog).toBeVisible();
     const textarea = dialog.getByLabel('Lời và hợp âm (ChordPro)');
-    await textarea.fill(BAD_SONG);
     const lineErrors = dialog.getByTestId('song-editor-errors');
-    await expect(lineErrors).toContainText('Không đọc được ChordPro ở dòng 4');
-    await expect(lineErrors).toContainText('Hx');
     const save = dialog.getByRole('button', { name: 'Lưu', exact: true });
+
+    // Unknown chord [Hx]: a warning only — still savable, textarea not invalid.
+    await textarea.fill(WARN_SONG);
+    const warning = t(strings.songs.parseWarning, {
+      line: 4,
+      reason: t(strings.songs.reasonUnknownChord, { text: 'Hx' }),
+    });
+    await expect(lineErrors).toContainText(warning);
+    await expect(lineErrors.locator('li[data-severity="warning"]')).toHaveCount(1);
+    await expect(lineErrors.locator('li[data-severity="error"]')).toHaveCount(0);
+    await expect(save).toBeEnabled();
+    await expect(textarea).not.toHaveAttribute('aria-invalid', 'true');
+
+    // Unclosed bracket: a blocking error.
+    await textarea.fill(BROKEN_SONG);
+    const error = t(strings.songs.parseError, {
+      line: 4,
+      reason: strings.songs.reasonUnclosedBracket,
+    });
+    await expect(lineErrors).toContainText(error);
+    await expect(lineErrors.locator('li[data-severity="error"]')).toHaveCount(1);
     await expect(save).toBeDisabled();
     await expect(textarea).toHaveAttribute('aria-invalid', 'true');
 
@@ -263,6 +289,7 @@ test.describe('Kho bài (/songs)', () => {
 
     await textarea.fill(GOOD_SONG);
     await expect(lineErrors).toBeHidden();
+    await expect(textarea).not.toHaveAttribute('aria-invalid', 'true');
     await expect(dialog.getByTestId('song-editor-key')).toHaveText('Tone nhận ra: C');
     await expect(save).toBeEnabled();
     await save.click();
@@ -386,7 +413,6 @@ test.describe('Kho bài (/songs)', () => {
   });
 
   test('offset badge and key picker agree after +7 (BUG-018)', async ({ page }) => {
-    test.fail(true, 'BUG-018: badge "+7" vs key picker "G (−5)"');
     await page.goto('/songs/mau-chieu-pho-nho');
     await expect(currentKey(page)).toHaveText('Tone đang đàn: C');
     await page.getByRole('heading', { level: 1 }).click();
@@ -398,11 +424,113 @@ test.describe('Kho bài (/songs)', () => {
     const badge = (await page.getByTestId('song-offset').textContent()) ?? '';
     expect(selected).toContain(`(${badge})`);
   });
+
+  test('editor: Esc on a dirty draft asks before discarding (BUG-017)', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('/songs');
+    await page.getByRole('button', { name: strings.songs.addSong }).first().click();
+    const dialog = page.getByRole('dialog', { name: strings.songs.addSong });
+    await expect(dialog).toBeVisible();
+    const textarea = dialog.getByLabel(strings.songs.chordproLabel);
+    const draft = '{title: Nháp QA}\n[C]Một hai';
+    await textarea.fill(draft);
+
+    const confirm = page.getByRole('dialog', { name: strings.songs.discardTitle });
+    await page.keyboard.press('Escape');
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText(strings.songs.discardMessage);
+
+    // "Quay lại" keeps the draft.
+    await confirm.getByRole('button', { name: strings.common.back, exact: true }).click();
+    await expect(confirm).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await expect(textarea).toHaveValue(draft);
+
+    // Esc again → confirm → "Bỏ bản nháp" closes the editor; reopening starts empty.
+    await page.keyboard.press('Escape');
+    await expect(confirm).toBeVisible();
+    await confirm.getByRole('button', { name: strings.songs.discardConfirm, exact: true }).click();
+    await expect(confirm).toBeHidden();
+    await expect(dialog).toBeHidden();
+    await page.getByRole('button', { name: strings.songs.addSong }).first().click();
+    await expect(dialog.getByLabel(strings.songs.chordproLabel)).toHaveValue('');
+    // Clean draft: Esc closes straight away.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(confirm).toBeHidden();
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('song view with keyboard fallback on: D toggles degrees and plays no note', async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    await seedSettings(page, { keyboardFallback: true });
+    await page.goto('/songs/mau-chieu-pho-nho');
+    await expect(currentKey(page)).toHaveText(t(strings.songs.currentKey, { key: 'C' }));
+    await page.getByRole('heading', { level: 1 }).click();
+    const chords = page.getByTestId('song-chords').getByRole('listitem');
+    await expect(chords.first()).toHaveAttribute('data-chord-label', 'C');
+
+    // Hold D (= E4 on the fallback) and navigate client-side to /device while it is held:
+    // if the fallback were not suspended on the song view, E4 would show as held there.
+    await page.keyboard.down('d');
+    await expect(chords.first()).toHaveAttribute('data-chord-label', '1');
+    await page
+      .getByRole('navigation', { name: strings.nav.menu })
+      .first()
+      .getByRole('link', { name: strings.nav.device, exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/device$/);
+    const piano = page.getByRole('group', { name: 'Bàn phím piano ảo' });
+    await expect(piano).toBeVisible();
+    await expect(piano.getByRole('button', { pressed: true })).toHaveCount(0);
+    await page.keyboard.up('d');
+
+    // Control: on /device the fallback is live, so the same key does press E4.
+    await page.getByRole('heading', { level: 1 }).click();
+    await page.keyboard.down('d');
+    await expect(piano.getByRole('button', { name: /^E4\b/, pressed: true })).toBeVisible();
+    await page.keyboard.up('d');
+    await expect(piano.getByRole('button', { pressed: true })).toHaveCount(0);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('extended chords 7(b9), m(maj7), 6/9: no warnings, transpose +2', async ({ page }) => {
+    const errors = collectErrors(page);
+    const title = 'QA hợp âm mở rộng';
+    await page.goto('/songs');
+    await page.getByRole('button', { name: strings.songs.addSong }).first().click();
+    const dialog = page.getByRole('dialog', { name: strings.songs.addSong });
+    await dialog
+      .getByLabel(strings.songs.chordproLabel)
+      .fill(`{title: ${title}}\n{key: C}\n\n[C7(b9)]Một hai [Cm(maj7)]ba bốn [C6/9]năm`);
+    await expect(dialog.getByTestId('song-editor-key')).toBeVisible();
+    await expect(dialog.getByTestId('song-editor-errors')).toHaveCount(0);
+    const save = dialog.getByRole('button', { name: strings.common.save, exact: true });
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(dialog).toBeHidden();
+
+    await page.getByRole('link', { name: `${strings.songs.openSong}: ${title}` }).click();
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    const chords = page.getByTestId('song-chords').getByRole('listitem');
+    await expect(chords).toHaveCount(3);
+    await page.getByRole('heading', { level: 1 }).click();
+    await page.keyboard.press('+');
+    await page.keyboard.press('+');
+    await expect(currentKey(page)).toHaveText(t(strings.songs.currentKey, { key: 'D' }));
+    const labels = await chords.evaluateAll((els) =>
+      els.map((el) => el.getAttribute('data-chord-label')),
+    );
+    // Display spelling uses the flat sign (like E♭).
+    expect(labels).toEqual(['D7(♭9)', 'Dm(maj7)', 'D6/9']);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
 });
 
 test.describe('Đố vòng hòa âm a11y', () => {
   test('chord slots are not labelled "Đàn lại…" in choice mode (BUG-016)', async ({ page }) => {
-    test.fail(true, 'BUG-016: ChordSlots aria-label is strings.quiz.playBack in every mode');
     await seedSettings(page, { preferredKeys: ['C'] });
     await page.goto('/quiz');
     await page.getByRole('button', { name: /^Bắt đầu/ }).click();
