@@ -44,4 +44,4 @@ Trạng thái: todo · in-progress · review · done · blocked
 | T-061 | Test tay với MIDI thật theo QA_MANUAL | người dùng | T-031 | todo | | cần cắm đàn |
 | T-054 | Chấm điểm theo câu, BUG-007, BUG-008 | feature-dev | T-051 | done | | |
 | T-092 | E2E cho trang đã style + review src/pages | qa-reviewer | T-031 | done | | BUG-009..013 |
-| T-032 | Sửa BUG-009..013, nối TODO_PAGE_STRINGS, sidebar full height | AG-Designer | T-092, T-044 | in-progress | JOB-003 | |
+| T-032 | Sửa BUG-009..013, nối TODO_PAGE_STRINGS, sidebar full height | AG-Designer | T-092, T-044 | done | JOB-003 | |

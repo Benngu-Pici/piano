@@ -160,11 +160,15 @@ test.describe('Chord Drill flow (/drill)', () => {
   });
 
   test('setup chips do not swallow fallback notes once the drill runs', async ({ page }) => {
-    // Regression guard: focus stays on the last clicked chip; Enter must start the drill (not
-    // re-toggle the chip) and the fallback must still play once the setup panel unmounts.
+    // Regression guard: focus is on the last clicked chip. Enter on a focused chip toggles the
+    // chip (BUG-010 fix — page shortcuts skip interactive targets), so start with the Start
+    // button; focus then moves to the practice area and fallback notes must still be graded.
     await page.goto('/drill');
     await configureCMajorRoot(page); // leaves focus on the "Thế đảo 2" chip
-    await page.keyboard.press('Enter');
+    await page
+      .getByRole('button', { name: /Bắt đầu/ })
+      .first()
+      .click();
     await expect(chordPrompt(page, 'C')).toBeVisible();
     await playCMajor(page);
     await expect(page.getByTestId('drill-feedback')).toContainText('✓ Đúng!', { timeout: 2000 });
@@ -185,7 +189,7 @@ test.describe('Chord Drill flow (/drill)', () => {
     expect(await countAttempts(page)).toBeGreaterThan(0);
   });
 
-  test.fixme('"Tone" key chips are exposed as a named group (BUG-009)', async ({ page }) => {
+  test('"Tone" key chips are exposed as a named group (BUG-009)', async ({ page }) => {
     await page.goto('/drill');
     const keys = page.getByRole('group', { name: 'Tone', exact: true });
     await expect(chip(keys, 'C')).toHaveAttribute('aria-pressed', 'true');

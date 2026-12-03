@@ -21,7 +21,6 @@ test.describe('keyboard-only', () => {
 
   for (const path of ['/drill', '/ear'] as const) {
     test(`${path}: Enter on a focused nav link navigates (BUG-010)`, async ({ page }) => {
-      test.fail(true, 'BUG-010: page-level Enter shortcut preventDefaults Enter on links/buttons');
       await page.goto(path);
       const target = path === '/drill' ? 'Nghe bậc' : 'Chord Drill';
       await page
@@ -35,7 +34,6 @@ test.describe('keyboard-only', () => {
   }
 
   test('/ear: Space toggles a focused setup chip and switch (BUG-011)', async ({ page }) => {
-    test.fail(true, 'BUG-011: page-level Space = replay swallows Space on setup controls');
     await page.goto('/ear');
     const degree2 = page
       .getByRole('group', { name: 'Các bậc được hỏi' })
@@ -53,7 +51,6 @@ test.describe('keyboard-only', () => {
   });
 
   test('/ear: "keys pool" chips are exposed as a named group (BUG-009)', async ({ page }) => {
-    test.fail(true, 'BUG-009: <legend> nested in a <div>, fieldset has no accessible name');
     await page.goto('/ear');
     await expect(page.getByRole('group', { name: 'Các tone được hỏi' })).toBeVisible({
       timeout: 2000,
@@ -61,7 +58,6 @@ test.describe('keyboard-only', () => {
   });
 
   test('/device: fallback switch reachable within 40 Tab presses (BUG-012)', async ({ page }) => {
-    test.fail(true, 'BUG-012: every virtual piano key is a tab stop (61+ before the switch)');
     await page.goto('/device');
     await page.getByRole('heading', { level: 1 }).click();
     const sw = page.getByRole('switch', { name: 'Dùng bàn phím máy tính thay đàn' });

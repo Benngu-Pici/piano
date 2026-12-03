@@ -23,3 +23,5 @@
 - QA T-091, T-092: Playwright 21 pass; độ trễ bấm phím → hiện kết quả ~2 ms. BUG-005..008 fixed; BUG-009..013 (a11y/phím tắt/chữ hard-code) → JOB-003.
 - verify: 290 unit test, build OK.
 - Rủi ro: chưa test MIDI thật (cần người dùng cắm đàn — T-061).
+- JOB-003 (T-032): BUG-009..013 fixed (phím tắt bỏ qua phần tử tương tác, legend, piano không còn là tab stop, bỏ chữ hard-code, sidebar full height). Lần 1 agy thoát vì còn tác vụ nền → chạy lại prompt ngắn, cấm tiến trình nền → done. E2E cập nhật: 22/22 pass. 13/13 bug đã đóng.
+- Bài học agy: job dài nên dặn "không chạy dev server/tiến trình nền" ngay trong job file.
