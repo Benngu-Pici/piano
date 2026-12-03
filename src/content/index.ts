@@ -1,10 +1,15 @@
 import { z } from 'zod';
+import { curriculumPhases, melodyLevels, songProtocol } from './curriculum';
 import { patterns } from './patterns';
 import { progressions } from './progressions';
 import { roadmap } from './roadmap';
 import {
   AccompPatternSchema,
+  CurriculumPhaseSchema,
+  MELODY_LEVEL_IDS,
+  MelodyLevelSchema,
   ProgressionSchema,
+  ProtocolStepSchema,
   RoadmapSchema,
   SongSchema,
   type PracticeBlock,
@@ -13,7 +18,8 @@ import { songs } from './songs';
 
 export * from './schemas';
 export { progressions } from './progressions';
-export { roadmap, ROADMAP_START, ROADMAP_END } from './roadmap';
+export { roadmap, ROADMAP_START, ROADMAP_END, EXAM_DATE } from './roadmap';
+export { melodyLevels, curriculumPhases, songProtocol } from './curriculum';
 export { patterns } from './patterns';
 export { songs } from './songs';
 export { strings, t, type Strings, type TemplateVars } from './strings.vi';
@@ -51,6 +57,9 @@ export function validateContent(): void {
   const parsedPatterns = z.array(AccompPatternSchema).parse(patterns);
   const parsedSongs = z.array(SongSchema).parse(songs);
   const parsedRoadmap = RoadmapSchema.parse(roadmap);
+  const parsedLevels = z.array(MelodyLevelSchema).parse(melodyLevels);
+  const parsedPhases = z.array(CurriculumPhaseSchema).length(4).parse(curriculumPhases);
+  const parsedProtocol = z.array(ProtocolStepSchema).length(6).parse(songProtocol);
 
   uniqueIds('progressions').parse(parsedProgressions);
   uniqueIds('patterns').parse(parsedPatterns);
@@ -62,6 +71,16 @@ export function validateContent(): void {
     song: new Set(parsedSongs.map((s) => s.id)),
   };
   const errors: string[] = [];
+
+  if (parsedLevels.map((l) => l.id).join() !== MELODY_LEVEL_IDS.join()) {
+    errors.push('melodyLevels phải đủ m1..m8 theo thứ tự');
+  }
+  parsedPhases.forEach((p, i) => {
+    if (p.phase !== i + 1) errors.push(`curriculumPhases[${i}]: phase phải là ${i + 1}`);
+  });
+  parsedProtocol.forEach((s, i) => {
+    if (s.step !== i + 1) errors.push(`songProtocol[${i}]: step phải là ${i + 1}`);
+  });
 
   for (const song of parsedSongs) {
     if (!ids.pattern.has(song.patternId)) {
@@ -78,7 +97,13 @@ export function validateContent(): void {
   }
 
   for (const week of parsedRoadmap) {
-    for (const block of [...week.plan30, ...week.plan60]) {
+    const blocks = [
+      ...week.plan30,
+      ...week.plan40,
+      ...week.planNoInstrument,
+      ...week.planCheckpoint,
+    ];
+    for (const block of blocks) {
       for (const ref of blockRefs(block)) {
         if (!ids[ref.kind].has(ref.id)) {
           errors.push(`tuần ${week.index}: ${ref.kind} "${ref.id}" không tồn tại`);

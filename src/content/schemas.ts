@@ -86,6 +86,8 @@ export const ACTIVITIES = [
   'progressionQuiz',
   'songs',
   'rhythm',
+  'melodyEcho',
+  'checkpoint',
   'free',
 ] as const;
 export const ActivitySchema = z.enum(ACTIVITIES);
@@ -134,6 +136,36 @@ export const RhythmConfigSchema = z.object({
 });
 export type RhythmConfig = z.infer<typeof RhythmConfigSchema>;
 
+/** Cấp độ "Đàn lại giai điệu" (khớp music-engine): m1 dễ nhất → m8 tự do. */
+export const MELODY_LEVEL_IDS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'] as const;
+export const MelodyLevelIdSchema = z.enum(MELODY_LEVEL_IDS);
+export type MelodyLevelId = z.infer<typeof MelodyLevelIdSchema>;
+
+export const MelodyEchoConfigSchema = z.object({
+  levels: z.array(MelodyLevelIdSchema).min(1),
+  randomKey: z.boolean(),
+  /** Tone được hỏi khi randomKey; bỏ trống = mọi tone. */
+  keys: z.array(KeyNameSchema).min(1).optional(),
+});
+export type MelodyEchoConfig = z.infer<typeof MelodyEchoConfigSchema>;
+
+/** Số câu mỗi phần của bài kiểm tra cuối tuần. */
+export const CheckpointConfigSchema = z.object({
+  ear: z.number().int().min(0).max(100),
+  quiz: z.number().int().min(0).max(100),
+  melody: z.number().int().min(0).max(100),
+  drill: z.number().int().min(0).max(100),
+});
+export type CheckpointConfig = z.infer<typeof CheckpointConfigSchema>;
+
+/** Mặc định khi khối checkpoint không có config: 20 câu bậc, 10 vòng, 10 giai điệu, 20 hợp âm. */
+export const DEFAULT_CHECKPOINT_CONFIG: CheckpointConfig = {
+  ear: 20,
+  quiz: 10,
+  melody: 10,
+  drill: 20,
+};
+
 export const FreeConfigSchema = z.object({
   focus: z.string().min(1),
 });
@@ -163,6 +195,16 @@ export const PracticeBlockSchema = z.discriminatedUnion('activity', [
   }),
   z.object({ activity: z.literal('songs'), ...blockBase, config: SongsConfigSchema.optional() }),
   z.object({ activity: z.literal('rhythm'), ...blockBase, config: RhythmConfigSchema.optional() }),
+  z.object({
+    activity: z.literal('melodyEcho'),
+    ...blockBase,
+    config: MelodyEchoConfigSchema.optional(),
+  }),
+  z.object({
+    activity: z.literal('checkpoint'),
+    ...blockBase,
+    config: CheckpointConfigSchema.optional(),
+  }),
   z.object({ activity: z.literal('free'), ...blockBase, config: FreeConfigSchema.optional() }),
 ]);
 export type PracticeBlock = z.infer<typeof PracticeBlockSchema>;
@@ -176,24 +218,94 @@ export type Milestone = z.infer<typeof MilestoneSchema>;
 const sumMinutes = (blocks: readonly PracticeBlock[]): number =>
   blocks.reduce((acc, b) => acc + b.minutes, 0);
 
+export const PhaseSchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
+export type Phase = z.infer<typeof PhaseSchema>;
+
+/** Tuần (1–9) → giai đoạn (1–4) theo docs/CURRICULUM.md. */
+export const phaseOfWeek = (index: number): Phase =>
+  index <= 2 ? 1 : index <= 5 ? 2 : index <= 7 ? 3 : 4;
+
+export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+export const WeekdaySchema = z.enum(WEEKDAYS);
+export type Weekday = z.infer<typeof WeekdaySchema>;
+
+const PercentSchema = z.number().int().min(0).max(100);
+
+/** % đúng cần đạt ở từng phần của bài kiểm tra cuối tuần. */
+export const CheckpointTargetsSchema = z.object({
+  ear: PercentSchema,
+  quiz: PercentSchema,
+  melody: PercentSchema,
+  drill: PercentSchema,
+});
+export type CheckpointTargets = z.infer<typeof CheckpointTargetsSchema>;
+
+/** Hoạt động dùng được khi không có đàn (điện thoại + tai nghe). */
+export const NO_INSTRUMENT_ACTIVITIES = [
+  'earDegree',
+  'progressionQuiz',
+  'melodyEcho',
+  'free',
+] as const;
+
+const isNoInstrumentBlock = (b: PracticeBlock): boolean =>
+  (NO_INSTRUMENT_ACTIVITIES as readonly string[]).includes(b.activity) &&
+  !(b.activity === 'progressionQuiz' && b.config?.answerMode === 'play');
+
 export const RoadmapWeekSchema = z
   .object({
     index: z.number().int().min(1).max(9),
+    phase: PhaseSchema,
     /** Thứ Hai đầu tuần, ISO yyyy-mm-dd. */
     startDate: z.iso.date(),
     title: z.string().min(1),
     goals: z.array(z.string().min(1)).min(1),
     milestones: z.array(MilestoneSchema).min(1),
+    /** Buổi ngắn 30 phút (có đàn). */
     plan30: z.array(PracticeBlockSchema).min(1),
-    plan60: z.array(PracticeBlockSchema).min(1),
+    /** Buổi chuẩn 40 phút: khởi động 5, tai 10, giai điệu 10, drill 5, bài thật 10. */
+    plan40: z.array(PracticeBlockSchema).min(1),
+    /** Buổi không có đàn 15–20 phút: chỉ earDegree / progressionQuiz (choice) / melodyEcho / free. */
+    planNoInstrument: z.array(PracticeBlockSchema).min(1),
+    /** Buổi ngày kiểm tra: có đúng 1 khối checkpoint. */
+    planCheckpoint: z.array(PracticeBlockSchema).min(1),
+    /** Ngày trong tuần làm bài kiểm tra (ngày thứ 7 của tuần tính từ thứ Hai). */
+    checkpointDay: WeekdaySchema,
+    checkpointTargets: CheckpointTargetsSchema,
+    /** Ngày thi cuối khóa (chỉ tuần 9), ISO yyyy-mm-dd; trùng checkpointDay. */
+    examDate: z.iso.date().optional(),
   })
   .refine((w) => sumMinutes(w.plan30) === 30, {
     message: 'plan30 phải đúng 30 phút',
     path: ['plan30'],
   })
-  .refine((w) => sumMinutes(w.plan60) === 60, {
-    message: 'plan60 phải đúng 60 phút',
-    path: ['plan60'],
+  .refine((w) => sumMinutes(w.plan40) === 40, {
+    message: 'plan40 phải đúng 40 phút',
+    path: ['plan40'],
+  })
+  .refine((w) => w.plan40.some((b) => b.activity === 'melodyEcho'), {
+    message: 'plan40 phải có khối melodyEcho',
+    path: ['plan40'],
+  })
+  .refine(
+    (w) => {
+      const m = sumMinutes(w.planNoInstrument);
+      return m >= 15 && m <= 20;
+    },
+    { message: 'planNoInstrument phải 15–20 phút', path: ['planNoInstrument'] },
+  )
+  .refine((w) => w.planNoInstrument.every(isNoInstrumentBlock), {
+    message:
+      'planNoInstrument chỉ được dùng earDegree / progressionQuiz (choice) / melodyEcho / free',
+    path: ['planNoInstrument'],
+  })
+  .refine((w) => w.planCheckpoint.filter((b) => b.activity === 'checkpoint').length === 1, {
+    message: 'planCheckpoint phải có đúng 1 khối checkpoint',
+    path: ['planCheckpoint'],
+  })
+  .refine((w) => w.phase === phaseOfWeek(w.index), {
+    message: 'phase không khớp tuần',
+    path: ['phase'],
   });
 export type RoadmapWeek = z.infer<typeof RoadmapWeekSchema>;
 
@@ -216,11 +328,76 @@ export const RoadmapSchema = z
         ctx.addIssue({ code: 'custom', message: 'các tuần phải liên tiếp', path: [i] });
       }
     });
+    weeks.forEach((w, i) => {
+      if (w.examDate) {
+        const start = Date.parse(`${w.startDate}T00:00:00Z`);
+        const offset = (Date.parse(`${w.examDate}T00:00:00Z`) - start) / DAY_MS;
+        if (WEEKDAYS[offset] !== w.checkpointDay) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'examDate phải rơi vào checkpointDay của tuần',
+            path: [i, 'examDate'],
+          });
+        }
+      }
+      const prev = weeks[i - 1];
+      if (prev) {
+        for (const k of ['ear', 'quiz', 'melody', 'drill'] as const) {
+          if (w.checkpointTargets[k] < prev.checkpointTargets[k]) {
+            ctx.addIssue({
+              code: 'custom',
+              message: `checkpointTargets.${k} không được giảm`,
+              path: [i, 'checkpointTargets', k],
+            });
+          }
+        }
+      }
+    });
     const ids = weeks.flatMap((w) => w.milestones.map((m) => m.id));
     if (new Set(ids).size !== ids.length) {
       ctx.addIssue({ code: 'custom', message: 'milestone id bị trùng' });
     }
   });
+
+/* ------------------------------------------------------------------ */
+/* Giáo án: cấp giai điệu, giai đoạn, quy trình gỡ bài                  */
+/* ------------------------------------------------------------------ */
+
+export const MelodyLevelSchema = z
+  .object({
+    id: MelodyLevelIdSchema,
+    name: z.string().min(1),
+    description: z.string().min(1),
+    /** Số nốt mỗi câu [ít nhất, nhiều nhất]. */
+    noteCount: z.tuple([z.number().int().min(2), z.number().int().max(16)]),
+    /** Giai đoạn bắt đầu dùng cấp này. */
+    phase: PhaseSchema,
+  })
+  .refine((l) => l.noteCount[0] <= l.noteCount[1], {
+    message: 'noteCount phải tăng dần',
+    path: ['noteCount'],
+  });
+export type MelodyLevel = z.infer<typeof MelodyLevelSchema>;
+
+export const CurriculumPhaseSchema = z.object({
+  phase: PhaseSchema,
+  name: z.string().min(1),
+  weeks: z.tuple([z.number().int().min(1).max(9), z.number().int().min(1).max(9)]),
+  ear: z.string().min(1),
+  melody: z.string().min(1),
+  hands: z.string().min(1),
+  realSongs: z.string().min(1),
+  melodyLevels: z.array(MelodyLevelIdSchema).min(1),
+});
+export type CurriculumPhase = z.infer<typeof CurriculumPhaseSchema>;
+
+export const ProtocolStepSchema = z.object({
+  step: z.number().int().min(1).max(6),
+  title: z.string().min(1),
+  instruction: z.string().min(1),
+  tip: z.string().min(1),
+});
+export type ProtocolStep = z.infer<typeof ProtocolStepSchema>;
 
 /* ------------------------------------------------------------------ */
 /* Điệu đệm                                                            */
