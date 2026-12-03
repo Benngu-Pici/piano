@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { strings } from '@/content';
 import { cn } from './cn';
 import { CheckIcon, CrossIcon, InfoIcon, LightbulbIcon, MusicPulseIcon } from './icons';
 
@@ -51,7 +52,7 @@ export function Toast({
   description,
   action,
   onDismiss,
-  dismissLabel = 'Đóng thông báo',
+  dismissLabel = strings.a11y.dismissToast,
   className,
 }: ToastProps) {
   const isUrgent = variant === 'wrong';

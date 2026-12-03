@@ -147,4 +147,19 @@ Tất cả export qua `src/ui/index.ts`:
 - [x] Vùng chạm tối thiểu `≥ 44px` cho nút/điều khiển chính trên mobile.
 - [x] Trạng thái đúng/sai/gợi ý/đang bấm luôn kèm ký hiệu hoặc chữ, không chỉ dựa vào màu.
 - [x] Tôn trọng `prefers-reduced-motion`; animation `≤ 150ms`.
-- [x] Chữ hiển thị tách biệt, sẵn sàng nối vào `src/content/strings.vi.ts`.
+- [x] Chữ hiển thị tách biệt, nối đầy đủ vào `src/content/strings.vi.ts`.
+
+---
+
+## 6. Kiến trúc AppShell & Màn hình luyện tập (JOB-002 / T-031)
+
+- **AppShell (`src/pages/AppShell.tsx`):**
+  - Link skip-to-content (`#main-content`) hiện khi focus bằng bàn phím; `<main>` đặt `scroll-pt-16 scroll-pb-24` tránh sticky bar/bottom nav che vùng focus (WCAG 2.2 Focus Not Obscured).
+  - Desktop (`≥ 768px`): sidebar cố định có nút thu gọn (`256px` ↔ `76px`), gồm 4 mục sẵn sàng (`/`, `/drill`, `/ear`, `/device`) và 5 mục sắp có ở trạng thái disabled rõ ràng; footer chứa chỉ báo MIDI gọn (`useMidiInput({ trackNotes: false })`) và nút đổi theme (`useSettings().toggleTheme`).
+  - Mobile (`< 768px`): thanh trên gọn (logo, MIDI status, đổi theme) + bottom nav 4 mục tôn trọng `env(safe-area-inset-bottom)`, mỗi mục chạm `≥ 60px`.
+- **Cô lập hiệu năng MIDI:** Mọi phần hiển thị `heldNotes` / `soundingNotes` đều tách thành component `React.memo` riêng (`LiveDrillKeyboard` trong `ChordDrillPage`, `DeviceLiveKeyboard` trong `DeviceCheckPage`, `MidiStatusIndicator` dùng `trackNotes: false` trong `AppShell`) để trang không bị re-render theo từng sự kiện MIDI.
+- **Màn hình tập (`ChordDrillPage`, `EarDegreePage`):**
+  - Ẩn toàn bộ panel cấu hình khi `status === 'running'` để giữ sân khấu tập tối giản, một việc chính.
+  - Phản hồi đúng/sai/gợi ý dùng transition `80ms` (`--duration-instant`), vùng thông báo cố định `min-h` tránh nhảy layout, luôn kèm icon vector (`CheckIcon` / `CrossIcon` / `LightbulbIcon`) + chữ.
+  - Phím tắt toàn màn hình hiển thị qua `<KeyboardShortcutHint>` (`Enter`, `Esc`, `H` trên Drill — tự tắt khi bật fallback bàn phím; `Space`, `1–7`, `Enter`, `Esc` trên Nghe bậc).
+

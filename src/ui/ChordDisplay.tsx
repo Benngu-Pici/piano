@@ -1,3 +1,4 @@
+import { strings } from '@/content';
 import { Badge } from './Badge';
 import { cn } from './cn';
 
@@ -30,9 +31,9 @@ const STATUS_META: Record<
   Exclude<ChordDisplayStatus, 'idle'>,
   { variant: 'correct' | 'wrong' | 'hint'; label: string }
 > = {
-  correct: { variant: 'correct', label: 'Đúng' },
-  wrong: { variant: 'wrong', label: 'Chưa đúng' },
-  hint: { variant: 'hint', label: 'Gợi ý' },
+  correct: { variant: 'correct', label: strings.status.correct },
+  wrong: { variant: 'wrong', label: strings.status.wrong },
+  hint: { variant: 'hint', label: strings.status.hint },
 };
 
 export function ChordDisplay({
@@ -46,7 +47,7 @@ export function ChordDisplay({
 
   return (
     <section
-      aria-label={`Hợp âm ${symbol}`}
+      aria-label={`${strings.chord.targetLabel}: ${symbol}`}
       aria-live="polite"
       data-status={status}
       className={cn(
@@ -64,7 +65,7 @@ export function ChordDisplay({
           </Badge>
         ) : (
           <span className="text-ui-xs font-mono uppercase tracking-widest text-fg-muted">
-            Hợp âm mục tiêu
+            {strings.chord.targetLabel}
           </span>
         )}
       </div>

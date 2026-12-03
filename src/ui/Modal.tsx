@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { strings } from '@/content';
 import { cn } from './cn';
 import { CrossIcon } from './icons';
 
@@ -31,7 +32,7 @@ export function Modal({
   children,
   footer,
   size = 'md',
-  closeLabel = 'Đóng hộp thoại',
+  closeLabel = strings.a11y.closeModal,
   closeOnBackdrop = true,
   disablePortal = false,
   className,
