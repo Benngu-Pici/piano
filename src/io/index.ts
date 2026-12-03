@@ -142,3 +142,19 @@ export {
   type DroneOptions,
 } from './drone';
 export { createTapTempo, type TapTempo, type TapTempoOptions } from './tapTempo';
+export {
+  createTouchQualityMonitor,
+  createTouchAnalyzer,
+  analyzeTouchEvents,
+  splitHands,
+  TOUCH_QUALITY_DEFAULTS,
+  type TouchAnalysisOptions,
+  type TouchAnalyzer,
+  type TouchSnapshot,
+  type TouchSnapshotListener,
+  type TouchQualityMonitor,
+  type TouchQualityMonitorOptions,
+  type PedalChangeEvent,
+  type PedalChangeKind,
+  type MuddyEvent,
+} from './touchQuality';
