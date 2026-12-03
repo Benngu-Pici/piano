@@ -29,7 +29,20 @@ const ROUTES: readonly RouteCase[] = [
     ready: true,
     keyboardFallback: true,
   },
-  // AG-Designer component gallery (src/pages/UiGalleryPage.tsx)
+  // strings.quiz.subtitle (S4, F3 Đố vòng hòa âm)
+  {
+    path: '/quiz',
+    expectText: /Nghe vòng 4 hợp âm, đoán đó là vòng nào/,
+    ready: true,
+    keyboardFallback: true,
+  },
+  // strings.songs.subtitle (S4, F4 Kho bài)
+  { path: '/songs', expectText: /Bài mẫu và bài của bạn, đổi tone tùy ý/, ready: true },
+  // Sample song from src/content/songs.ts (id 'mau-chieu-pho-nho')
+  { path: '/songs/mau-chieu-pho-nho', expectText: /Chiều phố nhỏ \(lời mẫu\)/, ready: true },
+  // strings.songs.notFound for an unknown id
+  { path: '/songs/khong-co-bai-nay', expectText: /Không tìm thấy bài này/, ready: true },
+  // ui-designer component gallery (src/pages/UiGalleryPage.tsx), outside AppShell
   { path: '/ui', expectText: /UI Gallery/i, ready: true },
 ];
 
